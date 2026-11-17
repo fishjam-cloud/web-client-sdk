@@ -35,6 +35,7 @@ targets:
       - package: FishjamWebRTC
         product: WebRTC
         embed: false
+      - sdk: ReplayKit.framework
     settings:
       DEFINES_MODULE: YES
       GENERATE_INFOPLIST_FILE: YES
