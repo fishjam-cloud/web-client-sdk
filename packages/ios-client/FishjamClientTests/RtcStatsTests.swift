@@ -5,7 +5,7 @@ final class RtcStatsTests: XCTestCase {
     func testAudioLevelIsTheFirstAudioMediaSource() {
         let stats = [
             stat("media-source", "video-source", ["kind": .text("video"), "audioLevel": .number(0.9)]),
-            stat("media-source", "mic", ["kind": .text("audio"), "audioLevel": .number(0.42)]),
+            stat("media-source", "mic", ["kind": .text("audio"), "audioLevel": .number(0.42)])
         ]
 
         XCTAssertEqual(audioLevel(stats), 0.42)
