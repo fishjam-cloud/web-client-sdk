@@ -15,6 +15,9 @@ func rejectsVideo(connected: Bool, audioOnly: Bool) -> Bool {
     connected && audioOnly
 }
 
-func isTrackTypeError(_ error: Fishjam_Sdk_Error) -> Bool {
-    error.callErrorReason == .trackType
+func isTrackTypeError(_ error: Error) -> Bool {
+    if case .TrackType? = error as? CoreError {
+        return true
+    }
+    return false
 }
