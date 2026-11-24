@@ -8,7 +8,12 @@ extension MediaSession {
         // Each activation is counted by RTCAudioSession. A second call with no matching
         // deactivation leaves the session on, so skip it while this one is already active.
         guard !audioActive else { return }
-        PlaybackAudioSession.shared.add(.room)
+        // A CallKit call activates this session itself, in didActivate. Doing it here
+        // fails with "Session activation failed" and leaves playback marked on, so the
+        // later activation does not start the audio unit.
+        if !CallKit.shared.hasActiveSession {
+            PlaybackAudioSession.shared.add(.room)
+        }
         audioActive = true
     }
 
