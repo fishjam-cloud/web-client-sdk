@@ -16,6 +16,7 @@ private enum ExampleScreen {
     case home
     case room
     case livestream
+    case livestreamStreamer
 }
 
 /// One screen at a time. The room client, and its microphone and camera, exist only
@@ -44,6 +45,8 @@ private struct ExampleHome: View {
                 JoinView()
             case .livestream:
                 LivestreamViewerView()
+            case .livestreamStreamer:
+                LivestreamStreamerView()
             }
         }
     }
@@ -52,7 +55,8 @@ private struct ExampleHome: View {
         switch screen {
         case .home: return ""
         case .room: return "Room"
-        case .livestream: return "Livestream"
+        case .livestream: return "Livestream viewer"
+        case .livestreamStreamer: return "Livestream streamer"
         }
     }
 }
@@ -68,7 +72,9 @@ private struct ExampleMenu: View {
                 .foregroundStyle(.secondary)
             Button("Room") { open(.room) }
                 .buttonStyle(.borderedProminent)
-            Button("Livestream") { open(.livestream) }
+            Button("Livestream viewer") { open(.livestream) }
+                .buttonStyle(.borderedProminent)
+            Button("Livestream streamer") { open(.livestreamStreamer) }
                 .buttonStyle(.borderedProminent)
             Spacer()
         }
