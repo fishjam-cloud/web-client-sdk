@@ -20,6 +20,7 @@ final class CameraController: ObservableObject {
     private var preferredCameraId: String?
     /// Set by `select` while the camera is off. A start that is already opening the camera switches to it.
     private var selectedWhileOffCameraId: String?
+    private var runningTrack: VideoTrack?
 
     init(host: DeviceHost) {
         self.host = host
@@ -74,13 +75,16 @@ final class CameraController: ObservableObject {
         }
     }
 
-    func start() async throws {
+    func start() async throws -> VideoTrack {
         let deviceId = await MainActor.run { () -> String? in
             guard let preferredCameraId = self.preferredCameraId else { return nil }
             let listed = self.devices().contains { $0.deviceId == preferredCameraId }
             return listed ? preferredCameraId : nil
         }
-        try await start(deviceId: deviceId)
+        guard let track = try await start(deviceId: deviceId) else {
+            throw DeviceStopped()
+        }
+        return track
     }
 
     func stop() async throws {
@@ -95,6 +99,7 @@ final class CameraController: ObservableObject {
         }
         await MainActor.run {
             guard self.epoch.current() == epochValue else { return }
+            self.runningTrack = nil
             self.host.setLocalCamera(nil)
             self.isOn = false
             self.currentCamera = nil
@@ -113,6 +118,7 @@ final class CameraController: ObservableObject {
     func reset() {
         epoch.advance()
         publisher.stopAndReportRemoved()
+        runningTrack = nil
         host.setLocalCamera(nil)
         isOn = false
         currentCamera = nil
@@ -152,10 +158,10 @@ final class CameraController: ObservableObject {
         return .unknown
     }
 
-    private func start(deviceId: String?) async throws {
+    private func start(deviceId: String?) async throws -> VideoTrack? {
         if await MainActor.run(body: { self.isOn }) {
             await MainActor.run { self.deviceError = nil }
-            return
+            return await MainActor.run { self.runningTrack }
         }
         let rejectVideo = await MainActor.run {
             rejectsVideo(connected: self.host.peerStatus == .connected, audioOnly: self.host.audioOnly)
@@ -173,7 +179,7 @@ final class CameraController: ObservableObject {
                 generation: generation,
                 deviceId: deviceId,
                 isCurrent: { epoch.current() == epochValue }
-            ) else { return }
+            ) else { return nil }
             opened = started
         } catch is CancellationError {
             throw CancellationError()
@@ -182,13 +188,13 @@ final class CameraController: ObservableObject {
             await MainActor.run { self.deviceError = mapped }
             throw error
         }
-        let selected = await MainActor.run { () -> String? in
-            guard self.isCurrentDevice(generation, epochValue) else { return nil }
-            let selected = self.selectedWhileOffCameraId
-            self.selectedWhileOffCameraId = nil
+        let (track, selected) = await MainActor.run { () -> (VideoTrack?, String?) in
+            guard self.isCurrentDevice(generation, epochValue) else { return (nil, nil) }
+            let selected = self.takeSelectedWhileOff(opened: opened.device)
             self.isOn = true
             self.preferredCameraId = opened.device.deviceId
             self.currentCamera = opened.device
+            self.runningTrack = opened.track
             self.host.setLocalCamera(opened.track)
             self.deviceError = nil
             self.publisher.start(
@@ -198,11 +204,22 @@ final class CameraController: ObservableObject {
                 generation: generation,
                 isCurrent: { self.isCurrentDevice(generation, epochValue) }
             )
-            return selected == opened.device.deviceId ? nil : selected
+            return (opened.track, selected)
         }
-        if let selected, devices().contains(where: { $0.deviceId == selected }) {
-            try await select(deviceId: selected)
-        }
+        try await switchIfListed(selected)
+        return track
+    }
+
+    /// Takes the camera selected while the camera was off. Nil when it is the `opened` one.
+    private func takeSelectedWhileOff(opened: CameraDevice) -> String? {
+        let selected = selectedWhileOffCameraId
+        selectedWhileOffCameraId = nil
+        return selected == opened.deviceId ? nil : selected
+    }
+
+    private func switchIfListed(_ deviceId: String?) async throws {
+        guard let deviceId, devices().contains(where: { $0.deviceId == deviceId }) else { return }
+        try await select(deviceId: deviceId)
     }
 
     private func isCurrentDevice(_ generation: Int, _ epochValue: Int) -> Bool {
