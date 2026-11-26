@@ -55,6 +55,10 @@ public enum FishjamEvent {
     case localTrackRemoved(trackId: String)
     /// The camera was switched to another device. The track id stays.
     case localTrackReplaced(trackId: String)
+    /// The camera or microphone was turned off. The track stays in the room, paused.
+    case localTrackMuted(trackId: String)
+    /// The camera or microphone was turned on again. The same track id carries the new media.
+    case localTrackUnmuted(trackId: String)
     case localTrackBandwidthSet(trackId: String, limit: BandwidthLimit)
     case localTrackEncodingBandwidthSet(trackId: String, variant: Variant, kbps: Int)
     case localPeerMetadataChanged(metadata: [String: JSONValue])
