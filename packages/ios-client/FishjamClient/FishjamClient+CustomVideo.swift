@@ -34,21 +34,27 @@ extension FishjamClient {
         customVideo.createForward()
     }
 
-    /// Publishes `track` to the room under `sourceId`, so other peers see it as a custom video.
+    /// Publishes `track` to the room under `sourceId`, so other peers see it as a custom video or a custom
+    /// audio. Pass the track of a `CustomAudioTrack` for audio, or a video track for video. Source ids are
+    /// shared between audio and video.
+    ///
+    /// A custom audio track can be published in an audio-only room. A custom video track cannot.
     ///
     /// You can call it before or after joining. It publishes once you are connected, and again after a reconnect.
     /// Passing nil removes the track from the room. It does not stop the track: call
-    /// `ForwardVideoTrack.stop()` or `PooledVideoTrack.stop()` for that.
+    /// `ForwardVideoTrack.stop()`, `PooledVideoTrack.stop()`, or `CustomAudioTrack.stop()` for that.
     /// Setting the same track again does nothing.
     /// Source ids that start with `builtin.` are reserved for the built-in devices.
-    public func setCustomSource(sourceId: String, track: VideoTrack?) async throws {
+    ///
+    /// - Throws: `InvalidCustomTrackError` when `track` is neither an audio nor a video track.
+    public func setCustomSource(sourceId: String, track: RTCMediaStreamTrack?) async throws {
         try await MainActor.run {
             try self.customSources.set(sourceId: sourceId, track: track)
         }
     }
 
     /// The track currently set for `sourceId`, or nil.
-    public func customSource(sourceId: String) -> VideoTrack? {
+    public func customSource(sourceId: String) -> RTCMediaStreamTrack? {
         customSources.track(sourceId: sourceId)
     }
 }
