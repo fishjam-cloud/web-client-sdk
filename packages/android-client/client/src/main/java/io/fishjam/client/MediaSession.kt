@@ -28,6 +28,7 @@ import org.webrtc.Camera2Enumerator
 import org.webrtc.CameraEnumerator
 import org.webrtc.CameraVideoCapturer
 import org.webrtc.EglBase
+import org.webrtc.ExternalAudioSource
 import org.webrtc.IceCandidate
 import org.webrtc.MediaConstraints
 import org.webrtc.MediaStreamTrack
@@ -318,6 +319,16 @@ internal class MediaSession(
         customTracks.add(track)
         source to track
     }
+
+    /** The source takes raw audio from the app and does not use the microphone. */
+    suspend fun createCustomAudioTrack(sampleRateHz: Int, channelCount: Int): Pair<ExternalAudioSource, AudioTrack> =
+        onPeerThread {
+            val source = ensureFactory().createExternalAudioSource(sampleRateHz, channelCount)
+            val track = ensureFactory().createAudioTrack(java.util.UUID.randomUUID().toString(), source)
+            track.setEnabled(true)
+            customTracks.add(track)
+            source to track
+        }
 
     /** Called when a custom track stops. Runs in order on the peer thread, and the caller does not wait. */
     fun unregisterCustomTrack(track: MediaStreamTrack) {
