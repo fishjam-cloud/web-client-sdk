@@ -65,9 +65,11 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
     lazy var customSources = CustomSourceController(
         sources: localSources,
         isOpen: { [weak self] in !(self?.closed ?? true) },
-        captureGeneration: { [weak self] in self?.captureGeneration ?? 0 }
+        captureGeneration: { [weak self] in self?.captureGeneration ?? 0 },
+        onAudioPublished: { [weak self] in self?.session.enableAudio() }
     )
     lazy var customVideo = CustomVideoFactory(session: session)
+    lazy var customAudio = CustomAudioFactory(session: session)
     private var deviceChanges: [AnyCancellable] = []
     private let initializeLock = NSLock()
     private var devicesInitialized = false
@@ -160,6 +162,7 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
         closed = true
         customSources.close()
         customVideo.close()
+        customAudio.close()
         localVoiceTask?.cancel()
         eventHub.finish()
         cameraAccessObservers.forEach(NotificationCenter.default.removeObserver)
