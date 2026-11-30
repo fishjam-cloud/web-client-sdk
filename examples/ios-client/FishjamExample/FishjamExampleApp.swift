@@ -148,6 +148,9 @@ struct JoinView: View {
     @State var localCustomClock: VideoTrack?
     @State var videoFile: VideoFileSource?
     @State var clockSource: ClockSource?
+    @State var toneSource: ToneSource?
+    @State var showAudioLevels = false
+    @StateObject var audioLevels = AudioLevels()
     @State var permissionsDenied = false
     @State var audioDialog = false
     @State var showCameraLimits = false
@@ -225,6 +228,8 @@ struct JoinView: View {
         .onChange(of: client.reconnectionStatus) { _ in
             applyConnectionToast()
         }
+        .onChange(of: showAudioLevels) { _ in applyAudioLevels() }
+        .onChange(of: audioLevelsKey) { _ in applyAudioLevels() }
         .task {
             if let video = await prepareDevices(
                 client: client,
