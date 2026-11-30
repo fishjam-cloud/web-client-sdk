@@ -299,13 +299,21 @@ fun JoinScreen() {
     var localCustomClock by remember { mutableStateOf<VideoTrack?>(null) }
     var videoFile by remember { mutableStateOf<VideoFileSource?>(null) }
     var clockSource by remember { mutableStateOf<ClockSource?>(null) }
+    var toneSource by remember { mutableStateOf<ToneSource?>(null) }
+    var showAudioLevels by rememberSaveable { mutableStateOf(false) }
+    val audioLevels = remember { AudioLevels() }
     DisposableEffect(Unit) {
         onDispose {
             runBlocking {
                 videoFile?.stop()
                 clockSource?.stop()
+                toneSource?.stop()
             }
+            audioLevels.stopAll()
         }
+    }
+    LaunchedEffect(showAudioLevels, room.remotePeers) {
+        if (showAudioLevels) audioLevels.listenTo(room.remotePeers) else audioLevels.stopAll()
     }
     val currentAudioOutput by client.currentAudioOutput.collectAsState()
     val availableAudioOutputs by client.availableAudioOutputs.collectAsState()
@@ -698,6 +706,32 @@ fun JoinScreen() {
                     Text(if (clockSource != null) "Clock on" else "Clock off")
                 }
                 Button(
+                    onClick = {
+                        scope.launch {
+                            notice = ""
+                            try {
+                                val current = toneSource
+                                if (current != null) {
+                                    client.setCustomSource("audio", null)
+                                    current.stop()
+                                    toneSource = null
+                                    return@launch
+                                }
+                                val created = client.createCustomAudioTrack(sampleRateHz = ToneSource.SAMPLE_RATE_HZ)
+                                val source = ToneSource(created)
+                                source.start()
+                                toneSource = source
+                                client.setCustomSource("audio", created.track)
+                            } catch (error: Exception) {
+                                notice = error.message ?: "custom audio failed"
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("custom-audio")
+                ) {
+                    Text(if (toneSource != null) "Custom audio on" else "Custom audio off")
+                }
+                Button(
                     onClick = { mirrored = !mirrored },
                     modifier = Modifier.testTag("mirror")
                 ) {
@@ -915,6 +949,15 @@ fun JoinScreen() {
                                 objectFit = ObjectFit.Contain
                             )
                         }
+                    }
+                    if (peer.microphoneTrack != null || peer.customAudioTracks.isNotEmpty()) {
+                        Button(
+                            onClick = { showAudioLevels = !showAudioLevels },
+                            modifier = Modifier.testTag("audio-levels-toggle")
+                        ) {
+                            Text(if (showAudioLevels) "Hide audio levels" else "Show audio levels")
+                        }
+                        if (showAudioLevels) AudioLevelLines(audioLevels, peer)
                     }
                 }
             }
