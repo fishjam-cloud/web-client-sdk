@@ -28,6 +28,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import org.webrtc.AudioTrack
+import org.webrtc.MediaStreamTrack
 import org.webrtc.VideoTrack
 import uniffi.fishjam_core.CoreClientConfig
 import uniffi.fishjam_core.CoreEvent
@@ -295,6 +296,7 @@ class FishjamClient(
             captureGeneration = { captureGeneration.get() }
         )
     private val customVideo = CustomVideoFactory(session)
+    private val customAudio = CustomAudioFactory(session)
     private val camera = CameraController(host)
     private val microphone = MicrophoneController(host)
     private val screenShare = ScreenShareController(scope, host)
@@ -420,17 +422,36 @@ class FishjamClient(
     suspend fun createCustomVideoTrack(): ForwardVideoTrack = customVideo.createForward()
 
     /**
-     * Publishes [track] to the room under [sourceId], so other peers see it as a custom video.
+     * Creates an audio track that you fill with raw PCM audio. It does not use the microphone and does not
+     * need the microphone permission.
+     *
+     * Send audio with [CustomAudioTrack.pushAudioSamples]. Publish the track with [setCustomSource].
+     * [sampleRateHz] must be a positive multiple of 100, [channelCount] 1 or 2, and [maxBufferedDurationMs]
+     * at least 10. When you push audio faster than real time, the oldest audio beyond
+     * [maxBufferedDurationMs] is dropped. Throws [IllegalArgumentException] for other values.
+     */
+    suspend fun createCustomAudioTrack(
+        sampleRateHz: Int = 48_000,
+        channelCount: Int = 1,
+        maxBufferedDurationMs: Int = 60_000
+    ): CustomAudioTrack = customAudio.create(sampleRateHz, channelCount, maxBufferedDurationMs)
+
+    /**
+     * Publishes [track] to the room under [sourceId], so other peers see it as a custom video or a custom
+     * audio. Pass the track of a [CustomAudioTrack] for audio, or a video track for video. Source ids are
+     * shared between audio and video.
+     *
+     * A custom audio track can be published in an audio-only room. A custom video track cannot.
      *
      * You can call it before or after joining. It publishes once you are connected, and again after a reconnect.
      * Passing null removes the track from the room. It does not stop the track: call
-     * [ForwardVideoTrack.stop] or [PooledVideoTrack.stop] for that.
+     * [ForwardVideoTrack.stop], [PooledVideoTrack.stop], or [CustomAudioTrack.stop] for that.
      * Setting the same track again does nothing. Calls run one at a time.
      */
-    suspend fun setCustomSource(sourceId: String, track: VideoTrack?) = customSources.set(sourceId, track)
+    suspend fun setCustomSource(sourceId: String, track: MediaStreamTrack?) = customSources.set(sourceId, track)
 
     /** The track currently set for [sourceId], or null. */
-    fun customSource(sourceId: String): VideoTrack? = customSources.track(sourceId)
+    fun customSource(sourceId: String): MediaStreamTrack? = customSources.track(sourceId)
 
     /**
      * Starts the camera and microphone in one call.
@@ -670,6 +691,7 @@ class FishjamClient(
         }
         customSources.close()
         customVideo.close()
+        customAudio.close()
         session.close()
         scope.cancel()
         core.close()

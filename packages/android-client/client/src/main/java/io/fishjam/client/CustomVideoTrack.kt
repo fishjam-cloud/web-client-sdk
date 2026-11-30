@@ -2,6 +2,7 @@ package io.fishjam.client
 
 import android.hardware.HardwareBuffer
 import android.os.ParcelFileDescriptor
+import kotlinx.coroutines.runBlocking
 import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
 

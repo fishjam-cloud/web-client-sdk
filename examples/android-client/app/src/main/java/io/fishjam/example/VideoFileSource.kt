@@ -39,7 +39,7 @@ class VideoFileSource(
         handler.post { startOnThread() }
     }
 
-    fun stop() {
+    suspend fun stop() {
         if (!running && extractor == null) return
         running = false
         handler.post {
