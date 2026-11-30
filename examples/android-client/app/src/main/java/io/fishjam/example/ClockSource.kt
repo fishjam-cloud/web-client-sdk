@@ -51,7 +51,7 @@ class ClockSource(
         handler.post { frame() }
     }
 
-    fun stop() {
+    suspend fun stop() {
         if (!running) return
         running = false
         handler.post {

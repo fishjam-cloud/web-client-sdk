@@ -114,6 +114,7 @@ import io.fishjam.client.VideoView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
@@ -292,8 +293,10 @@ fun JoinScreen() {
     var clockSource by remember { mutableStateOf<ClockSource?>(null) }
     DisposableEffect(Unit) {
         onDispose {
-            videoFile?.stop()
-            clockSource?.stop()
+            runBlocking {
+                videoFile?.stop()
+                clockSource?.stop()
+            }
         }
     }
     val currentAudioOutput by client.currentAudioOutput.collectAsState()
