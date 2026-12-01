@@ -17,7 +17,6 @@ public final class LivestreamStreamer: ObservableObject {
 
     private let client: FishjamClient
     private let whipUrl: String
-    private let debug: Bool
     private let signaling = WebRtcHttpSignaling(errorForStatus: livestreamPublishError(forStatus:))
     private var session: Session?
 
@@ -28,7 +27,7 @@ public final class LivestreamStreamer: ObservableObject {
         } catch {
             preconditionFailure("fishjamId is required to build a livestream URL.")
         }
-        self.debug = debug
+        FishjamLog.enabled = debug
     }
 
     /// Starts publishing and returns once the server has accepted the offer. Any stream published before is
@@ -82,7 +81,7 @@ public final class LivestreamStreamer: ObservableObject {
     }
 
     private func log(_ message: String) {
-        if debug { NSLog("[FISHJAM] livestream: %@", message) }
+        FishjamLog.debug("livestream: \(message)")
     }
 
     private func openSession(token: String) async throws -> Session {

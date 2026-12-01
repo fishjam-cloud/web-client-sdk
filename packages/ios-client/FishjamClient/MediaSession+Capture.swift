@@ -138,8 +138,10 @@ func applyMultitaskingCameraAccess(_ enabled: Bool, to capturer: RTCCameraVideoC
     let session = capturer.captureSession
     guard session.isMultitaskingCameraAccessSupported else {
         if enabled {
-            NSLog("Fishjam: the camera stops in the background. Add voip to UIBackgroundModes; "
-                + "on iOS 16 and 17 also add the multitasking camera access entitlement.")
+            FishjamLog.warn(
+                "Fishjam: the camera stops in the background. Add voip to UIBackgroundModes; "
+                    + "on iOS 16 and 17 also add the multitasking camera access entitlement."
+            )
         }
         return
     }

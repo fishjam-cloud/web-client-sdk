@@ -370,6 +370,7 @@ final class MediaSession: NSObject, RTCPeerConnectionDelegate {
             audioSession.isAudioEnabled = false
         }
         RTCPeerConnectionFactory.initialize()
+        FishjamLog.applyWebRTCLogging()
         let encoder = RTCDefaultVideoEncoderFactory()
         let decoder = RTCDefaultVideoDecoderFactory()
         let created = RTCPeerConnectionFactory(encoderFactory: encoder, decoderFactory: decoder)

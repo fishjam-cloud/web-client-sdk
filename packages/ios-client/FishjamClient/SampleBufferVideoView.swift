@@ -192,7 +192,7 @@ private final class I420Converter {
             vImage_Flags(kvImageNoFlags)
         )
         guard error == kvImageNoError else {
-            NSLog("Fishjam PiP: I420 conversion setup failed: %ld", error)
+            FishjamLog.error("Fishjam PiP: I420 conversion setup failed: \(error)")
             return nil
         }
         conversion = info
