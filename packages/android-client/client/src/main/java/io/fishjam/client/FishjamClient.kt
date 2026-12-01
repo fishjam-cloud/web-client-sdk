@@ -67,6 +67,7 @@ class FishjamClient(
 
     val isCameraOn: StateFlow<Boolean> get() = camera.isOn
     val currentCamera: StateFlow<CameraDevice?> get() = camera.currentCamera
+    val currentCameraMiddleware: StateFlow<TrackMiddleware?> get() = camera.middleware
     val isMicrophoneOn: StateFlow<Boolean> get() = microphone.isOn
     val isScreenSharing: StateFlow<Boolean> get() = screenShare.isOn
 
@@ -376,6 +377,13 @@ class FishjamClient(
      */
     suspend fun selectCamera(deviceId: String) = camera.select(deviceId)
 
+    /**
+     * Sets the middleware that changes the camera track before it is published, or removes it with null.
+     * It runs on the open camera now, and on each later start. Setting it again replaces the previous one,
+     * and the previous one's [MiddlewareResult.onClear] runs after the new track is published.
+     */
+    suspend fun setCameraTrackMiddleware(middleware: TrackMiddleware?) = camera.setMiddleware(middleware)
+
     /** Starts the camera and returns its video track. Returns the running track when the camera is already on. */
     suspend fun startCamera(): VideoTrack = camera.start()
 
@@ -566,7 +574,7 @@ class FishjamClient(
 
     private fun withLocalCamera(current: RoomState): RoomState {
         val track = localCamera ?: return withoutLocalCameraPreview(current)
-        if (current.localPeer?.cameraTrack?.videoTrack != null) return current
+        if (current.localPeer?.cameraTrack?.videoTrack === track) return current
         val existing = current.localPeer?.cameraTrack
         val camera =
             Track(
@@ -723,6 +731,7 @@ class FishjamClient(
             joinResult?.cancel()
             joinResult = null
         }
+        camera.release()
         customSources.close()
         customVideo.close()
         customAudio.close()
