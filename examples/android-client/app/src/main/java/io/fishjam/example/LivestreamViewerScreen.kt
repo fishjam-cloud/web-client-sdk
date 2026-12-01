@@ -56,7 +56,7 @@ internal val livestreamBackground = Color(0xFFBFE7F8)
 @Composable
 fun LivestreamViewerScreen() {
     val context = LocalContext.current
-    val viewer = remember { LivestreamViewer(context, BuildConfig.FISHJAM_ID) }
+    val viewer = remember { LivestreamViewer(context, BuildConfig.FISHJAM_ID, debug = true) }
     DisposableEffect(viewer) { onDispose { viewer.close() } }
     val scope = rememberCoroutineScope()
     val videoTrack by viewer.videoTrack.collectAsState()

@@ -69,8 +69,8 @@ private val streamerServiceConfig =
 @Composable
 fun LivestreamStreamerScreen() {
     val context = LocalContext.current
-    val client = remember { FishjamClient(context, BuildConfig.FISHJAM_ID) }
-    val streamer = remember(client) { LivestreamStreamer(client) }
+    val client = remember { FishjamClient(context, BuildConfig.FISHJAM_ID, debug = true) }
+    val streamer = remember(client) { LivestreamStreamer(client, debug = true) }
     DisposableEffect(client) {
         onDispose {
             ForegroundService.stop(context)

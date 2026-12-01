@@ -1,7 +1,6 @@
 package io.fishjam.client
 
 import android.os.Handler
-import android.util.Log
 import org.webrtc.CapturerObserver
 import org.webrtc.VideoFrame
 
@@ -46,7 +45,7 @@ internal class FrameRepeatingCapturerObserver(
         if (!capturing) return
         if (!loggedFirstFrame) {
             loggedFirstFrame = true
-            Log.i(TAG, "First screen frame ${frame.rotatedWidth}x${frame.rotatedHeight}")
+            FishjamLog.i(TAG, "First screen frame ${frame.rotatedWidth}x${frame.rotatedHeight}")
         }
 
         val now = System.nanoTime()

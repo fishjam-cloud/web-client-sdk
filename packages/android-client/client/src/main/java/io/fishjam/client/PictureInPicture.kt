@@ -3,7 +3,6 @@ package io.fishjam.client
 import android.app.PictureInPictureParams
 import android.content.Intent
 import android.os.Build
-import android.util.Log
 import android.util.Rational
 import android.view.View
 import android.view.ViewGroup
@@ -127,7 +126,7 @@ class PictureInPictureController(
         try {
             activity.enterPictureInPictureMode(params(autoEnter = options.startAutomatically))
         } catch (error: IllegalStateException) {
-            Log.e(TAG, "Failed to enter Picture in Picture", error)
+            FishjamLog.e(TAG, "Failed to enter Picture in Picture", error)
         }
     }
 
@@ -167,7 +166,7 @@ class PictureInPictureController(
         try {
             activity.setPictureInPictureParams(params(autoEnter))
         } catch (error: IllegalStateException) {
-            Log.e(TAG, "Failed to set Picture in Picture params", error)
+            FishjamLog.e(TAG, "Failed to set Picture in Picture params", error)
         }
     }
 

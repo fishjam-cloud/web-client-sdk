@@ -2,7 +2,7 @@ package io.fishjam.client.voip
 
 import android.media.AudioManager
 import android.media.ToneGenerator
-import android.util.Log
+import io.fishjam.client.FishjamLog
 
 /**
  * Plays the outgoing-call ringback ("dialtone") while an outgoing call is
@@ -31,7 +31,7 @@ object DialtonePlayer {
             // TONE_SUP_RINGTONE carries its own on/off cadence and repeats until stopped.
             tg.startTone(ToneGenerator.TONE_SUP_RINGTONE)
         } catch (e: Throwable) {
-            Log.e(TAG, "Failed to start ringback tone: ${e.localizedMessage}")
+            FishjamLog.e(TAG, "Failed to start ringback tone: ${e.localizedMessage}")
             tone?.release()
             tone = null
         }
@@ -46,7 +46,7 @@ object DialtonePlayer {
             tg.stopTone()
             tg.release()
         } catch (e: Throwable) {
-            Log.e(TAG, "Error stopping ringback tone: ${e.localizedMessage}")
+            FishjamLog.e(TAG, "Error stopping ringback tone: ${e.localizedMessage}")
         }
     }
 }
