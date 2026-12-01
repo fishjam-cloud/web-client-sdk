@@ -34,7 +34,7 @@ extension JoinView {
             AnyView(switchCameraButton),
             AnyView(microphoneButton),
             AnyView(screenShareButton)
-        ] + customSourceButtons + [
+        ] + customSourceButtons + filterButtons + [
             AnyView(mirrorButton),
             AnyView(containButton),
             AnyView(coverButton),
@@ -288,7 +288,8 @@ extension JoinView {
                 nameIdentifier: "local-name",
                 speaking: local.map { client.voiceActivity[$0.id] == true } ?? false
             ) {
-                if let video = localVideo {
+                // Prefer the room's camera track: with a filter, it is the processed track.
+                if let video = local?.cameraTrack?.videoTrack ?? localVideo {
                     VideoView(track: video, mirror: client.currentCamera?.front == true, objectFit: objectFit)
                         .frame(maxWidth: .infinity)
                         .frame(height: 200)
