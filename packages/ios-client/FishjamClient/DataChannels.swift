@@ -136,7 +136,7 @@ final class DataChannels: @unchecked Sendable {
 
     func onMessage(_ link: DataChannelLink, _ bytes: Data) {
         guard let payload = decode(bytes) else {
-            NSLog("Fishjam: dropped a data channel message that is not a binary ChannelMessage")
+            FishjamLog.warn("Fishjam: dropped a data channel message that is not a binary ChannelMessage")
             return
         }
         lock.lock()
@@ -170,7 +170,7 @@ final class DataChannels: @unchecked Sendable {
             throw DataChannelError("Data channel \(type.label) is not open. Call initializeDataChannel() first.")
         }
         if !link.send(encode(payload)) {
-            NSLog("Fishjam: data channel %@ send failed", type.label)
+            FishjamLog.error("Fishjam: data channel \(type.label) send failed")
         }
     }
 
