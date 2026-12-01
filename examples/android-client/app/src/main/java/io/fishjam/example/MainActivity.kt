@@ -299,6 +299,7 @@ fun JoinScreen() {
     var localScreen by remember { mutableStateOf<VideoTrack?>(null) }
     var localCustomVideo by remember { mutableStateOf<VideoTrack?>(null) }
     var localCustomClock by remember { mutableStateOf<VideoTrack?>(null) }
+    var cameraFilter by remember { mutableStateOf<CameraFilter?>(null) }
     var videoFile by remember { mutableStateOf<VideoFileSource?>(null) }
     var clockSource by remember { mutableStateOf<ClockSource?>(null) }
     var toneSource by remember { mutableStateOf<ToneSource?>(null) }
@@ -328,6 +329,21 @@ fun JoinScreen() {
     var codecName by rememberSaveable { mutableStateOf("Default") }
     var token by rememberSaveable { mutableStateOf("") }
     var notice by rememberSaveable { mutableStateOf("") }
+    val selectFilter: (CameraFilter?) -> Unit = { filter ->
+        scope.launch {
+            notice = ""
+            try {
+                if (filter != null && Build.VERSION.SDK_INT < 34) {
+                    notice = "Camera filters need Android 14 or newer"
+                    return@launch
+                }
+                client.setCameraTrackMiddleware(filter?.let { cameraFilterMiddleware(client, it) })
+                cameraFilter = filter
+            } catch (error: Exception) {
+                notice = error.message ?: "filter failed"
+            }
+        }
+    }
     var permissionsDenied by remember { mutableStateOf(false) }
     val deviceSetup = remember { DeviceSetup() }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -598,6 +614,20 @@ fun JoinScreen() {
                 ) {
                     Text("Switch camera")
                 }
+                FilterButton(
+                    label = "No filter",
+                    tag = "filter-none",
+                    selected = cameraFilter == null,
+                    onClick = { selectFilter(null) }
+                )
+                CameraFilter.entries.forEach { filter ->
+                    FilterButton(
+                        label = filter.label,
+                        tag = "filter-${filter.name.lowercase()}",
+                        selected = cameraFilter == filter,
+                        onClick = { selectFilter(filter) }
+                    )
+                }
                 Button(
                     onClick = {
                         scope.launch {
@@ -789,7 +819,8 @@ fun JoinScreen() {
                     nameTag = "local-name",
                     speaking = local?.let { speaking[it.id] == true } == true
                 ) {
-                    localVideo?.let { video ->
+                    // The room state holds the track the SDK publishes, which is the filtered one when a filter is on.
+                    (local?.cameraTrack?.videoTrack ?: localVideo)?.let { video ->
                         VideoView(
                             track = video,
                             modifier = Modifier.fillMaxWidth().height(200.dp).testTag("local-video"),
@@ -1464,4 +1495,11 @@ internal fun sandboxVideoCodec(name: String): SandboxVideoCodec? = when (name) {
     "VP8" -> SandboxVideoCodec.Vp8
     "H264" -> SandboxVideoCodec.H264
     else -> null
+}
+
+@Composable
+private fun FilterButton(label: String, tag: String, selected: Boolean, onClick: () -> Unit) {
+    Button(onClick = onClick, modifier = Modifier.testTag(tag)) {
+        Text(if (selected) "$label (on)" else label)
+    }
 }
