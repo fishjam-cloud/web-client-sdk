@@ -143,6 +143,7 @@ struct JoinView: View {
     @State var toastDismiss: Task<Void, Never>?
     @State var deviceSetup = DeviceSetup()
     @State var localVideo: VideoTrack?
+    @State var cameraFilter: CameraFilter?
     @State var localScreen: VideoTrack?
     @State var localCustomVideo: VideoTrack?
     @State var localCustomClock: VideoTrack?
