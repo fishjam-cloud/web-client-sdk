@@ -51,7 +51,7 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
     private var joinContinuation: CheckedContinuation<Void, Error>?
     var captureGeneration = 0
     private lazy var deviceHost: DeviceHost = ClientHost(client: self)
-    private lazy var camera = CameraController(host: deviceHost)
+    lazy var camera = CameraController(host: deviceHost)
     private lazy var microphone = MicrophoneController(host: deviceHost)
     lazy var screenShare = ScreenShareController(host: deviceHost) { [weak self] in
         self?.screenShareConfig
@@ -158,6 +158,7 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
 
     deinit {
         closed = true
+        camera.release()
         customSources.close()
         customVideo.close()
         customAudio.close()
@@ -453,7 +454,6 @@ extension FishjamClient {
     public func toggleCamera() async throws {
         try await camera.toggle()
     }
-
     /// Starts the microphone and returns its audio track. Returns the running track when the microphone is already on.
     @discardableResult
     public func startMicrophone() async throws -> AudioTrack {
@@ -552,7 +552,7 @@ extension FishjamClient {
         guard let track = localCamera else {
             return clearingLocalCameraPreview(current)
         }
-        guard current.localPeer?.cameraTrack?.videoTrack == nil else {
+        guard current.localPeer?.cameraTrack?.videoTrack !== track else {
             return current
         }
         let existing = current.localPeer?.cameraTrack
