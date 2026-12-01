@@ -1,6 +1,5 @@
 import AVFoundation
 import Foundation
-import os.log
 
 /// Plays a North-American ringback tone (440 Hz + 480 Hz, 2 s on / 4 s off) while
 /// an outgoing CallKit call is dialing.
@@ -24,7 +23,7 @@ final class Dialtone: @unchecked Sendable {
             created.play()
             player = created
         } catch {
-            os_log("[Dialtone] Failed to create player: %{public}@", error.localizedDescription)
+            FishjamLog.error("[Dialtone] Failed to create player: \(error.localizedDescription)")
         }
     }
 

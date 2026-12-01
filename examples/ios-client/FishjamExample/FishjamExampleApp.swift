@@ -87,6 +87,7 @@ struct JoinView: View {
     @StateObject var client: FishjamClient = {
         let client = FishjamClient(
             fishjamId: fishjamID,
+            debug: true,
             bandwidthLimits: BandwidthLimits(
                 singleStreamKbps: 1500,
                 lowKbps: 150,
