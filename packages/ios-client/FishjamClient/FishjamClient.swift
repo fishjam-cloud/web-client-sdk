@@ -125,6 +125,8 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
         bandwidthLimits: BandwidthLimits = BandwidthLimits(),
         videoConfig: VideoConfig = VideoConfig()
     ) {
+        FishjamLog.enabled = debug
+        FishjamLog.debug("debug logs on")
         installLogger(debug: debug)
         self.fishjamId = fishjamId
         let config = CoreClientConfig(
@@ -390,7 +392,7 @@ extension FishjamClient {
                 try CallKit.shared.startSession(config)
                 startedCallKitSession = true
             } catch {
-                NSLog("FishjamClient: CallKit session not started: %@", error.localizedDescription)
+                FishjamLog.error("FishjamClient: CallKit session not started: \(error.localizedDescription)")
             }
         case .end:
             startedCallKitSession = false

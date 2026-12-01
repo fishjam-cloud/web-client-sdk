@@ -186,7 +186,7 @@ extension PictureInPictureController: AVPictureInPictureControllerDelegate {
         failedToStartPictureInPictureWithError error: Error
     ) {
         content.shouldRender = false
-        NSLog("Fishjam PiP failed to start: %@", error.localizedDescription)
+        FishjamLog.error("Fishjam PiP failed to start: \(error.localizedDescription)")
     }
 
     public func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {

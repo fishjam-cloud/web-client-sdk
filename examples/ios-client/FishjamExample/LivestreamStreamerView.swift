@@ -9,13 +9,13 @@ private final class StreamerScreenModel: ObservableObject {
     private var subscriptions: [AnyCancellable] = []
 
     init() {
-        let client = FishjamClient(fishjamId: FishjamConfig.fishjamId)
+        let client = FishjamClient(fishjamId: FishjamConfig.fishjamId, debug: true)
         client.screenShareConfig = ScreenShareConfig(
             appGroupId: "group.io.fishjam.example.voipcall",
             extensionBundleId: "io.fishjam.example.voipcall.ScreenBroadcastExtension"
         )
         self.client = client
-        streamer = LivestreamStreamer(client: client)
+        streamer = LivestreamStreamer(client: client, debug: true)
         subscriptions = [
             client.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
             streamer.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }

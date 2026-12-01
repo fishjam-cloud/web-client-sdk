@@ -212,7 +212,9 @@ final class AudioOutputManager {
             do {
                 try session.setActive(true)
             } catch {
-                NSLog("FishjamClient: audio session not activated for release: %@", error.localizedDescription)
+                FishjamLog.error(
+                    "FishjamClient: audio session not activated for release: \(error.localizedDescription)"
+                )
                 scheduleReleaseRetry(generation: generation, attempt: attempt)
                 return
             }
@@ -221,7 +223,7 @@ final class AudioOutputManager {
         do {
             try session.setActive(false, options: .notifyOthersOnDeactivation)
         } catch {
-            NSLog("FishjamClient: audio session not released: %@", error.localizedDescription)
+            FishjamLog.error("FishjamClient: audio session not released: \(error.localizedDescription)")
             scheduleReleaseRetry(generation: generation, attempt: attempt)
         }
     }

@@ -42,7 +42,6 @@ public final class LivestreamViewer: ObservableObject {
     @Published public private(set) var error: LivestreamError?
 
     private let baseUrl: String
-    private let debug: Bool
     private let signaling = WebRtcHttpSignaling()
     private var factory: RTCPeerConnectionFactory?
     private var session: Session?
@@ -53,7 +52,7 @@ public final class LivestreamViewer: ObservableObject {
         } catch {
             preconditionFailure("fishjamId is required to build a livestream WHEP URL.")
         }
-        self.debug = debug
+        FishjamLog.enabled = debug
     }
 
     /// Starts playing and returns once the first remote track has arrived. Any stream played before is
@@ -102,7 +101,7 @@ public final class LivestreamViewer: ObservableObject {
     }
 
     private func log(_ message: String) {
-        if debug { NSLog("[FISHJAM] livestream: %@", message) }
+        FishjamLog.debug("livestream: \(message)")
     }
 
     private func openSession(token: String?) throws -> Session {
@@ -152,6 +151,7 @@ public final class LivestreamViewer: ObservableObject {
         // Audio stays off until enablePlaybackAudio. Turning it off here, after that call, left the stream silent.
         RTCAudioSession.sharedInstance().useManualAudio = true
         RTCPeerConnectionFactory.initialize()
+        FishjamLog.applyWebRTCLogging()
         return RTCPeerConnectionFactory(
             encoderFactory: RTCDefaultVideoEncoderFactory(),
             decoderFactory: RTCDefaultVideoDecoderFactory()
@@ -230,7 +230,7 @@ public final class LivestreamViewer: ObservableObject {
             )
             try audioSession.setActive(true)
         } catch {
-            NSLog("Fishjam livestream audio session failed: %@", error.localizedDescription)
+            FishjamLog.error("Fishjam livestream audio session failed: \(error.localizedDescription)")
         }
         audioSession.unlockForConfiguration()
         audioSession.isAudioEnabled = true

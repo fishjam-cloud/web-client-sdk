@@ -1,7 +1,6 @@
 import AVFoundation
 import CallKit
 import Foundation
-import os.log
 import WebRTC
 
 /// The call shown in the iOS system call UI.
@@ -326,7 +325,7 @@ public final class CallKit: NSObject, @unchecked Sendable {
         provider.reportNewIncomingCall(with: uuid, update: update) { [weak self] error in
             guard let self else { return }
             if let error {
-                os_log("[CallKit] Failed to report incoming call: %{public}@", error.localizedDescription)
+                FishjamLog.error("[CallKit] Failed to report incoming call: \(error.localizedDescription)")
                 if becomesWaiting {
                     self.cleanupWaitingCall()
                 } else {
@@ -349,7 +348,7 @@ public final class CallKit: NSObject, @unchecked Sendable {
     public func reportOutgoingCallConnected() {
         DispatchQueue.main.async {
             guard let uuid = self.currentCallUUID, self.isDialing else {
-                os_log("[CallKit] No dialing call to report as connected")
+                FishjamLog.warn("[CallKit] No dialing call to report as connected")
                 return
             }
             self.cancelRingTimeout()
@@ -389,7 +388,7 @@ public final class CallKit: NSObject, @unchecked Sendable {
 
     private func startCall(_ config: CallKitConfig) {
         guard currentCallUUID == nil, waitingCallUUID == nil else {
-            os_log("[CallKit] Call already in progress")
+            FishjamLog.warn("[CallKit] Call already in progress")
             return
         }
         let uuid = UUID()
@@ -407,7 +406,7 @@ public final class CallKit: NSObject, @unchecked Sendable {
             DispatchQueue.main.async {
                 guard let self, self.currentCallUUID == uuid else { return }
                 if let error {
-                    os_log("[CallKit] Failed to start call: %{public}@", error.localizedDescription)
+                    FishjamLog.error("[CallKit] Failed to start call: \(error.localizedDescription)")
                     self.cleanupCurrentCall()
                     self.eventHub.emit(.failed(message: error.localizedDescription))
                     return
@@ -427,7 +426,7 @@ public final class CallKit: NSObject, @unchecked Sendable {
 
     private func endCall(reason: CallEndedReason) {
         guard let uuid = currentCallUUID else {
-            os_log("[CallKit] No active call to end")
+            FishjamLog.warn("[CallKit] No active call to end")
             return
         }
         guard let ended = cxEndedReason(reason) else {
@@ -454,7 +453,7 @@ public final class CallKit: NSObject, @unchecked Sendable {
 
         provider.reportNewIncomingCall(with: uuid, update: update) { [weak self] error in
             if let error {
-                os_log("[CallKit] Failed to report transient incoming call: %{public}@", error.localizedDescription)
+                FishjamLog.error("[CallKit] Failed to report transient incoming call: \(error.localizedDescription)")
             }
             self?.provider.reportCall(with: uuid, endedAt: Date(), reason: .failed)
         }
@@ -472,7 +471,7 @@ public final class CallKit: NSObject, @unchecked Sendable {
 
     private func activeCall() -> UUID? {
         if currentCallUUID == nil {
-            os_log("[CallKit] No active call")
+            FishjamLog.warn("[CallKit] No active call")
         }
         return currentCallUUID
     }
@@ -480,7 +479,7 @@ public final class CallKit: NSObject, @unchecked Sendable {
     private func request(_ action: CXCallAction) {
         callController.request(CXTransaction(action: action)) { error in
             if let error {
-                os_log("[CallKit] Call action failed: %{public}@", error.localizedDescription)
+                FishjamLog.error("[CallKit] Call action failed: \(error.localizedDescription)")
             }
         }
     }
@@ -716,7 +715,7 @@ extension CallKit: CXProviderDelegate {
                 options: [.defaultToSpeaker, .allowBluetoothHFP]
             )
         } catch {
-            NSLog("Fishjam call audio category failed: %@", error.localizedDescription)
+            FishjamLog.error("Fishjam call audio category failed: \(error.localizedDescription)")
         }
         rtcSession.unlockForConfiguration()
         // isAudioEnabled only starts the recorder while useManualAudio stays true.
