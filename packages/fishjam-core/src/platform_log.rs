@@ -7,9 +7,21 @@ pub(crate) fn format_line(level: log::Level, message: &str) -> String {
     format!("[FISHJAM] {level} {message}")
 }
 
-/// Installs the platform logger once. Warn and error are always recorded.
-/// `debug` also records debug lines. On the host this does nothing, so tests
-/// can keep their own logger.
+/// `debug` records debug, warn, and error. Otherwise nothing is recorded.
+#[cfg_attr(
+    not(any(target_os = "android", target_os = "ios", test)),
+    allow(dead_code)
+)]
+pub(crate) fn level_filter(debug: bool) -> log::LevelFilter {
+    if debug {
+        log::LevelFilter::Debug
+    } else {
+        log::LevelFilter::Off
+    }
+}
+
+/// Installs the platform logger once, then applies [level_filter] on every
+/// call. On the host this does nothing, so tests can keep their own logger.
 pub(crate) fn install(debug: bool) {
     #[cfg(any(target_os = "android", target_os = "ios"))]
     install_device_logger(debug);
@@ -19,16 +31,18 @@ pub(crate) fn install(debug: bool) {
 
 #[cfg(any(target_os = "android", target_os = "ios"))]
 fn install_device_logger(debug: bool) {
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Once;
 
     static ONCE: Once = Once::new();
+    static INSTALLED: AtomicBool = AtomicBool::new(false);
     ONCE.call_once(|| {
         if log::set_logger(&LOGGER).is_ok() {
-            log::set_max_level(log::LevelFilter::Warn);
+            INSTALLED.store(true, Ordering::Relaxed);
         }
     });
-    if debug {
-        log::set_max_level(log::LevelFilter::Debug);
+    if INSTALLED.load(Ordering::Relaxed) {
+        log::set_max_level(level_filter(debug));
     }
 }
 
@@ -121,6 +135,10 @@ mod tests {
     #[test]
     fn line_includes_level_and_server_message() {
         assert_eq!(
+            format_line(log::Level::Debug, "connecting"),
+            "[FISHJAM] DEBUG connecting"
+        );
+        assert_eq!(
             format_line(log::Level::Warn, "sdk deprecated"),
             "[FISHJAM] WARN sdk deprecated"
         );
@@ -128,5 +146,11 @@ mod tests {
             format_line(log::Level::Error, "sdk unsupported"),
             "[FISHJAM] ERROR sdk unsupported"
         );
+    }
+
+    #[test]
+    fn debug_flag_selects_the_level() {
+        assert_eq!(super::level_filter(false), log::LevelFilter::Off);
+        assert_eq!(super::level_filter(true), log::LevelFilter::Debug);
     }
 }
