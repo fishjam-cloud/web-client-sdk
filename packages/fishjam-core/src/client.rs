@@ -195,6 +195,7 @@ impl FishjamClient {
     }
 
     pub fn join_room(&self, peer_token: &str, peer_metadata_json: &str) -> Result<(), CoreError> {
+        log::debug!("Connecting");
         let fishjam_id = self.inner.lock_state().config.fishjam_id.clone();
         let url = websocket_url(&fishjam_id).map_err(failed)?;
 
@@ -600,6 +601,7 @@ impl Inner {
                 }
             };
             state.reconnect.note_attempt_started(fresh_network);
+            log::debug!("Reconnecting");
             state.generation += 1;
             let listener = Arc::new(Listener {
                 inner: weak.clone(),
@@ -667,6 +669,9 @@ impl State {
         if self.peer_status == status && error.is_none() {
             return;
         }
+        if status == PeerStatus::Connected {
+            log::debug!("Connected");
+        }
         self.peer_status = status;
         events.push(SdkEvent::PeerStatusChanged {
             peer_status: status,
@@ -693,6 +698,7 @@ impl State {
 
     /// Same as `client.disconnect()`: send `disconnect` when the socket is open, then close it.
     fn disconnect(&mut self, events: &mut Vec<SdkEvent>) {
+        log::debug!("Disconnecting");
         if self.socket_open {
             self.send_media_event(peer::media_event::Content::Disconnect(
                 peer::media_event::Disconnect {},
@@ -1364,6 +1370,7 @@ impl State {
         let pending = self.ongoing_renegotiation;
         self.ongoing_renegotiation = true;
         let id = format!("{endpoint_id}:{}", uuid::Uuid::new_v4());
+        log::debug!("Adding track {id}");
         let limits = self.config.bandwidth_limits.unwrap_or_default();
         let video = self.config.video_config.clone().unwrap_or_default();
         self.local_tracks.push(negotiation::new_local_track(
@@ -1405,6 +1412,7 @@ impl State {
         events: &mut Vec<SdkEvent>,
     ) -> Result<(), CoreError> {
         self.drop_local_track(track_id, events)?;
+        log::debug!("Removing track {track_id}");
         // A source that owned this track no longer has one.
         if let Some(index) = self
             .local_sources
