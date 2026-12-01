@@ -3,9 +3,9 @@ package io.fishjam.client.voip
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
-import android.util.Log
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import io.fishjam.client.FishjamLog
 
 /**
  * Receives VoIP wake-up pushes over FCM.
@@ -43,7 +43,7 @@ class VoIPMessagingService : FirebaseMessagingService() {
         try {
             fallback.onDeletedMessages()
         } catch (e: Exception) {
-            Log.w(TAG, "Fallback messaging service failed to handle onDeletedMessages", e)
+            FishjamLog.w(TAG, "Fallback messaging service failed to handle onDeletedMessages", e)
         }
     }
 
@@ -70,7 +70,7 @@ class VoIPMessagingService : FirebaseMessagingService() {
             }
             val roomName = data["roomName"]
             if (roomName == null) {
-                Log.w(TAG, "VoIP push without roomName dropped")
+                FishjamLog.w(TAG, "VoIP push without roomName dropped")
                 return true
             }
             val displayName = data["displayName"] ?: "Incoming call"
@@ -108,7 +108,7 @@ class VoIPMessagingService : FirebaseMessagingService() {
             try {
                 fallback.onMessageReceived(message)
             } catch (e: Exception) {
-                Log.w(TAG, "Fallback messaging service failed to handle a message", e)
+                FishjamLog.w(TAG, "Fallback messaging service failed to handle a message", e)
             }
         }
 
@@ -119,7 +119,7 @@ class VoIPMessagingService : FirebaseMessagingService() {
                 fallback.onNewToken(token)
                 lastForwardedToken = token
             } catch (e: Exception) {
-                Log.w(TAG, "Fallback messaging service failed to handle a token", e)
+                FishjamLog.w(TAG, "Fallback messaging service failed to handle a token", e)
             }
         }
 
@@ -129,7 +129,7 @@ class VoIPMessagingService : FirebaseMessagingService() {
                 val clazz = Class.forName(className)
                 val instance = clazz.getDeclaredConstructor().newInstance()
                 if (instance !is FirebaseMessagingService) {
-                    Log.w(TAG, "$FALLBACK_META_KEY $className is not a FirebaseMessagingService")
+                    FishjamLog.w(TAG, "$FALLBACK_META_KEY $className is not a FirebaseMessagingService")
                     return null
                 }
                 val attach =
@@ -140,14 +140,14 @@ class VoIPMessagingService : FirebaseMessagingService() {
                             }
                         }
                 if (attach == null) {
-                    Log.w(TAG, "attachBaseContext not found on $className")
+                    FishjamLog.w(TAG, "attachBaseContext not found on $className")
                     return null
                 }
                 attach.isAccessible = true
                 attach.invoke(instance, context.applicationContext)
                 instance
             } catch (e: Exception) {
-                Log.w(TAG, "Could not instantiate fallback messaging service $className", e)
+                FishjamLog.w(TAG, "Could not instantiate fallback messaging service $className", e)
                 null
             }
         }

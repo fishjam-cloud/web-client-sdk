@@ -72,11 +72,11 @@ fun LivestreamStreamerScreen() {
     val context = LocalContext.current
     val client =
         remember {
-            FishjamClient(context, BuildConfig.FISHJAM_ID).apply {
+            FishjamClient(context, BuildConfig.FISHJAM_ID, debug = true).apply {
                 foregroundServiceConfig = streamerServiceConfig
             }
         }
-    val streamer = remember(client) { LivestreamStreamer(client) }
+    val streamer = remember(client) { LivestreamStreamer(client, debug = true) }
     DisposableEffect(client) {
         onDispose {
             ForegroundService.stop(context)

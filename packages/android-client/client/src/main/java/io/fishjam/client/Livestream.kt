@@ -1,7 +1,6 @@
 package io.fishjam.client
 
 import android.content.Context
-import android.util.Log
 import java.net.URI
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
@@ -125,8 +124,12 @@ internal fun isLivestreamConnected(state: PeerConnection.PeerConnectionState): B
 class LivestreamViewer(
     context: Context,
     fishjamId: String,
-    private val debug: Boolean = false
+    debug: Boolean = false
 ) : AutoCloseable {
+    init {
+        FishjamLog.enabled = debug
+    }
+
     private val appContext = context.applicationContext
     private val baseUrl = livestreamWhepBaseUrl(fishjamId)
     private val signaling = WebRtcHttpSignaling()
@@ -198,7 +201,7 @@ class LivestreamViewer(
                     if (continuation.isActive) continuation.resume(report.toRtcStats())
                 }
             } catch (error: RuntimeException) {
-                Log.e(TAG, "getStats failed", error)
+                FishjamLog.e(TAG, "getStats failed", error)
                 if (continuation.isActive) continuation.resume(emptyList())
             }
         }
@@ -217,7 +220,7 @@ class LivestreamViewer(
     }
 
     private fun log(message: String) {
-        if (debug) Log.d(TAG, message)
+        FishjamLog.d(TAG, message)
     }
 
     private fun openSession(token: String?): Session {

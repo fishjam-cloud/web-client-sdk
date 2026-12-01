@@ -7,8 +7,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.util.Log
 import androidx.annotation.RequiresApi
+import io.fishjam.client.FishjamLog
 
 /**
  * Foreground service that keeps a VoIP call alive while the app is in the background.
@@ -45,7 +45,7 @@ class VoIPCallService : Service() {
                 startForeground(CallNotificationManager.NOTIFICATION_ID, notification)
             }
         } catch (error: RuntimeException) {
-            Log.e(TAG, "Failed to start VoIP call foreground service", error)
+            FishjamLog.e(TAG, "Failed to start VoIP call foreground service", error)
             stopSelf()
         }
         return START_NOT_STICKY
@@ -90,7 +90,7 @@ class VoIPCallService : Service() {
             try {
                 context.startForegroundService(intent)
             } catch (error: RuntimeException) {
-                Log.e(TAG, "Failed to start VoIPCallService", error)
+                FishjamLog.e(TAG, "Failed to start VoIPCallService", error)
             }
         }
     }

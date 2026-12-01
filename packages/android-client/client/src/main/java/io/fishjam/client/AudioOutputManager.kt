@@ -13,7 +13,6 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import androidx.annotation.RestrictTo
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -230,7 +229,7 @@ internal class AudioOutputManager(
             audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
             routeToBluetoothHeadset()
         } catch (error: Exception) {
-            Log.w(TAG, "Audio communication mode not entered", error)
+            FishjamLog.w(TAG, "Audio communication mode not entered", error)
         }
     }
 
@@ -248,7 +247,7 @@ internal class AudioOutputManager(
             }
             audioManager.mode = AudioManager.MODE_NORMAL
         } catch (error: Exception) {
-            Log.w(TAG, "Audio communication mode not exited", error)
+            FishjamLog.w(TAG, "Audio communication mode not exited", error)
         } finally {
             abandonCommunicationFocus()
         }
@@ -282,7 +281,7 @@ internal class AudioOutputManager(
                 AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
             )
             if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-                Log.w(TAG, "Audio focus not granted ($result)")
+                FishjamLog.w(TAG, "Audio focus not granted ($result)")
             }
         }
     }
@@ -301,7 +300,7 @@ internal class AudioOutputManager(
         focusRequest = request
         val result = audioManager.requestAudioFocus(request)
         if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-            Log.w(TAG, "Audio focus not granted ($result)")
+            FishjamLog.w(TAG, "Audio focus not granted ($result)")
         }
     }
 
