@@ -21,12 +21,16 @@ internal class CameraController(private val host: DeviceHost) {
     private val _error = MutableStateFlow<DeviceError?>(null)
     val error: StateFlow<DeviceError?> = _error.asStateFlow()
 
+    private val _middleware = MutableStateFlow<TrackMiddleware?>(null)
+    val middleware: StateFlow<TrackMiddleware?> = _middleware.asStateFlow()
+
     private var preferredCameraId: String? = null
 
     // Each start or stop takes the next value. The call that still owns that
     // value after the device work is the one that keeps the camera.
     private val epoch = AtomicInteger(0)
     private var runningTrack: VideoTrack? = null
+    private val trackMiddleware = CameraTrackMiddleware<VideoTrack>()
 
     fun devices(): List<CameraDevice> = host.session.cameraDevices()
 
@@ -69,16 +73,40 @@ internal class CameraController(private val host: DeviceHost) {
         return start(deviceId) ?: throw IllegalStateException("The camera stopped before it started.")
     }
 
+    /**
+     * Sets the middleware for the camera. It runs on the open camera now, and again on each later start.
+     * Passing null publishes the camera track as it is.
+     */
+    suspend fun setMiddleware(next: TrackMiddleware?) {
+        val previous = _middleware.value
+        _middleware.value = next
+        try {
+            trackMiddleware.update(next?.asOutput(), runningTrack) { track ->
+                showAndPublish(track, host.captureGeneration())
+            }
+        } catch (error: Throwable) {
+            _middleware.value = previous
+            throw error
+        }
+    }
+
     suspend fun stop() {
         val epochValue = epoch.incrementAndGet()
         val generation = host.captureGeneration()
         host.muteLocalSource(CAMERA_SOURCE_ID)
+        // Clean up the middleware output before the camera is disposed, so nothing still reads from it.
+        trackMiddleware.release()
         host.session.stopCamera(generation)
         if (epoch.get() != epochValue) return
         runningTrack = null
         host.setLocalCamera(null)
         _isOn.value = false
         _currentCamera.value = null
+    }
+
+    /** Called when the client closes. Runs the middleware cleanup, as [stop] does. */
+    fun release() {
+        trackMiddleware.release()
     }
 
     suspend fun toggle() {
@@ -142,10 +170,17 @@ internal class CameraController(private val host: DeviceHost) {
             preferredCameraId = opened.device.deviceId
             _currentCamera.value = opened.device
             runningTrack = opened.track
-            host.setLocalCamera(opened.track)
             _error.value = null
-            publish(opened.track, generation)
-            return opened.track
+            try {
+                trackMiddleware.update(_middleware.value?.asOutput(), opened.track) { track ->
+                    showAndPublish(track, generation)
+                }
+            } catch (error: Throwable) {
+                // The middleware failed, so the camera stays off and nothing is published.
+                stop()
+                throw error
+            }
+            return if (isCurrentDevice(generation, epochValue)) opened.track else null
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
@@ -154,13 +189,19 @@ internal class CameraController(private val host: DeviceHost) {
         }
     }
 
-    /** Publishes the camera. The core waits for the connection, so this is safe before join. */
-    private fun publish(track: VideoTrack, generation: Int) {
+    /** Shows [track] as the local preview and publishes it as the camera. */
+    private fun showAndPublish(track: VideoTrack, generation: Int) {
+        host.setLocalCamera(track)
         try {
             host.setLocalSource(CAMERA_SOURCE_ID, track, CoreTrackKind.VIDEO, CoreTrackType.CAMERA, generation)
         } catch (_: TrackTypeError) {
             // Audio-only room: the camera stays on, unpublished.
         }
+    }
+
+    private fun TrackMiddleware.asOutput(): suspend (VideoTrack) -> MiddlewareOutput<VideoTrack> = { raw ->
+        val result = this(raw)
+        MiddlewareOutput(result.track, result.onClear)
     }
 
     private fun isCurrentCapture(generation: Int): Boolean = host.isOpen() && generation == host.captureGeneration()
