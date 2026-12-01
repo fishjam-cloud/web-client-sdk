@@ -99,6 +99,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation(libs.activity.compose)
     implementation(libs.coroutines.android)
+    implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
