@@ -20,6 +20,8 @@ final class CameraController: ObservableObject {
     /// Set by `select` while the camera is off. A start that is already opening the camera switches to it.
     private var selectedWhileOffCameraId: String?
     private var runningTrack: VideoTrack?
+    @Published private(set) var middleware: TrackMiddleware?
+    private let trackMiddleware = CameraTrackMiddleware<VideoTrack>()
 
     init(host: DeviceHost) {
         self.host = host
@@ -90,6 +92,8 @@ final class CameraController: ObservableObject {
             (self.host.captureGeneration, self.epoch.advance())
         }
         await MainActor.run { self.host.muteLocalSource(sourceId: cameraSourceId) }
+        // Clean up the middleware output before the camera is disposed, so nothing still reads from it.
+        await trackMiddleware.release()
         await host.session.stopCamera(generation: generation)
         await MainActor.run {
             guard self.epoch.current() == epochValue else { return }
@@ -172,26 +176,78 @@ final class CameraController: ObservableObject {
             await MainActor.run { self.deviceError = mapped }
             throw error
         }
-        let (track, selected) = try await MainActor.run { () throws -> (VideoTrack?, String?) in
-            guard self.isCurrentDevice(generation, epochValue) else { return (nil, nil) }
+        let (isStarted, selected) = await MainActor.run { () -> (Bool, String?) in
+            guard self.isCurrentDevice(generation, epochValue) else { return (false, nil) }
             let selected = self.takeSelectedWhileOff(opened: opened.device)
             self.isOn = true
             self.preferredCameraId = opened.device.deviceId
             self.currentCamera = opened.device
             self.runningTrack = opened.track
-            self.host.setLocalCamera(opened.track)
             self.deviceError = nil
-            try self.host.publishSource(
-                cameraSourceId,
-                track: opened.track,
-                kind: .video,
-                type: .camera,
-                generation: generation
-            )
-            return (opened.track, selected)
+            return (true, selected)
         }
+        guard isStarted else { return nil }
+        do {
+            let next = await MainActor.run { self.middleware }
+            try await applyMiddleware(next, raw: opened.track, generation: generation)
+        } catch {
+            // The middleware failed, so the camera stays off and nothing is published.
+            try? await stop()
+            throw error
+        }
+        guard await MainActor.run(body: { self.isCurrentDevice(generation, epochValue) }) else { return nil }
         try await switchIfListed(selected)
-        return track
+        return opened.track
+    }
+
+    /// Sets the middleware for the camera. It runs on the open camera now, and again on each later start.
+    /// Passing nil publishes the camera track as it is.
+    func setMiddleware(_ next: TrackMiddleware?) async throws {
+        let (previous, raw) = await MainActor.run { () -> (TrackMiddleware?, VideoTrack?) in
+            let previous = self.middleware
+            self.middleware = next
+            return (previous, self.runningTrack)
+        }
+        let generation = await MainActor.run { self.host.captureGeneration }
+        do {
+            try await applyMiddleware(next, raw: raw, generation: generation)
+        } catch {
+            await MainActor.run { self.middleware = previous }
+            throw error
+        }
+    }
+
+    /// Called when the client is released. Clears the middleware output, as `stop()` does.
+    func release() {
+        let middleware = trackMiddleware
+        Task { @MainActor in middleware.release() }
+    }
+
+    private func applyMiddleware(_ next: TrackMiddleware?, raw: VideoTrack?, generation: Int) async throws {
+        try await trackMiddleware.update(next.map(Self.asOutput), raw: raw) { track in
+            try showAndPublish(track, generation: generation)
+        }
+    }
+
+    /// Shows `track` as the local preview and publishes it as the camera.
+    private func showAndPublish(_ track: VideoTrack, generation: Int) throws {
+        host.setLocalCamera(track)
+        try host.publishSource(
+            cameraSourceId,
+            track: track,
+            kind: .video,
+            type: .camera,
+            generation: generation
+        )
+    }
+
+    private static func asOutput(
+        _ middleware: @escaping TrackMiddleware
+    ) -> (VideoTrack) async throws -> MiddlewareOutput<VideoTrack> {
+        { raw in
+            let result = try await middleware(raw)
+            return MiddlewareOutput(track: result.track, onClear: result.onClear)
+        }
     }
 
     /// Takes the camera selected while the camera was off. Nil when it is the `opened` one.
