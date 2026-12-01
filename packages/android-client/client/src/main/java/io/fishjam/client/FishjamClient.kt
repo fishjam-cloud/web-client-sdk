@@ -2,7 +2,6 @@ package io.fishjam.client
 
 import android.Manifest
 import android.content.Context
-import android.util.Log
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
@@ -155,6 +154,8 @@ class FishjamClient(
         }
 
     init {
+        FishjamLog.enabled = debug
+        FishjamLog.i("FISHJAM", "debug logs on")
         installLogger(debug)
         core =
             FishjamCoreClient(
@@ -711,7 +712,7 @@ class FishjamClient(
         try {
             if (on) audioOutput.enterCommunicationMode() else audioOutput.exitCommunicationMode()
         } catch (error: Exception) {
-            Log.w("FishjamClient", "Audio communication mode not changed", error)
+            FishjamLog.w("FishjamClient", "Audio communication mode not changed", error)
         }
     }
 

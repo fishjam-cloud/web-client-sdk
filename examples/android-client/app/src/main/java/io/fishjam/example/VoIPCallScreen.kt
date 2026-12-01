@@ -58,7 +58,8 @@ fun VoIPCallScreen() {
         remember {
             FishjamClient(
                 context = appContext,
-                fishjamId = BuildConfig.FISHJAM_ID
+                fishjamId = BuildConfig.FISHJAM_ID,
+                debug = true
             )
         }
     var serverUrl by rememberSaveable { mutableStateOf("http://192.168.100.24:8787") }
