@@ -1,6 +1,7 @@
 package io.fishjam.client
 
 import android.content.Context
+import org.webrtc.Logging
 import org.webrtc.PeerConnectionFactory
 import org.webrtc.SoftwareVideoDecoderFactory
 import org.webrtc.SoftwareVideoEncoderFactory
@@ -14,6 +15,7 @@ internal fun createPeerConnectionFactory(context: Context): PeerConnectionFactor
     PeerConnectionFactory.initialize(
         PeerConnectionFactory.InitializationOptions.builder(appContext).createInitializationOptions()
     )
+    enableWebRtcLogging()
     val eglContext = SharedEgl.base.eglBaseContext
     val encoder: VideoEncoderFactory
     val decoder: VideoDecoderFactory
@@ -34,4 +36,10 @@ internal fun createPeerConnectionFactory(context: Context): PeerConnectionFactor
             .createPeerConnectionFactory()
     audioDevice.release()
     return created
+}
+
+/** WebRTC internal logs. Info when [FishjamLog.enabled] is true, otherwise off. */
+internal fun enableWebRtcLogging() {
+    val severity = if (FishjamLog.enabled) Logging.Severity.LS_INFO else Logging.Severity.LS_NONE
+    Logging.enableLogToDebugOutput(severity)
 }

@@ -6,7 +6,7 @@ import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Shader
-import android.util.Log
+import io.fishjam.client.FishjamLog
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.math.min
@@ -41,7 +41,7 @@ object AvatarLoader {
         }
         scope.launch {
             val bitmap = runCatching { fetch(url) }
-                .onFailure { Log.e(TAG, "Failed to load avatar: ${it.localizedMessage}") }
+                .onFailure { FishjamLog.e(TAG, "Failed to load avatar: ${it.localizedMessage}") }
                 .getOrNull()
                 ?.let { circularCrop(it) }
             withContext(Dispatchers.Main) { onResult(bitmap) }
