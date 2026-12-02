@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -131,15 +132,14 @@ class FishjamClient(
             dataChannels = dataChannels
         )
 
-    /** Called by the core on its own thread. */
+    /** Core events waiting for the main thread, in the order the core sent them. */
+    private val coreEvents = Channel<CoreEvent>(Channel.UNLIMITED)
+
+    /** Called by the core on its own thread. It only queues the event, so the core never waits on the app. */
     private val coreListener =
         object : CoreEventListener {
             override fun onEvent(event: CoreEvent) {
-                // Not Main.immediate: an event must queue behind the calls already on the main thread.
-                scope.launch(Dispatchers.Main) {
-                    if (closed.get()) return@launch
-                    dispatch(event)
-                }
+                coreEvents.trySend(event)
             }
         }
 
@@ -173,9 +173,17 @@ class FishjamClient(
             )
         networkMonitor.start()
         audioOutput.startObserving()
+        // One handler at a time, in order. A handler that suspends, such as binding a track, makes the
+        // events behind it wait, so they never run out of order.
+        scope.launch(Dispatchers.Main) {
+            for (event in coreEvents) {
+                if (closed.get()) continue
+                dispatch(event)
+            }
+        }
     }
 
-    internal fun peerConnectionFactory() = session.peerConnectionFactory()
+    internal suspend fun peerConnectionFactory() = session.peerConnectionFactory()
 
     /** WebRTC stats for the connection, or for one track when [trackId] is set. */
     suspend fun getStatistics(trackId: String? = null): List<RtcStats> = session.statistics(trackId)
@@ -287,7 +295,7 @@ class FishjamClient(
      * Leaves the room. The camera and microphone stay on and are published again on the next join.
      * Screen share ends, as in React Native. Custom sources stay set and are published again on the next join.
      */
-    fun leaveRoom() {
+    suspend fun leaveRoom() {
         synchronized(joinLock) {
             joinResult?.cancel()
             joinResult = null
@@ -436,14 +444,14 @@ class FishjamClient(
      * A pool can be used by only one track.
      * Publish the track with [setCustomSource].
      */
-    fun createCustomVideoTrack(pool: CustomVideoBufferPool): PooledVideoTrack = customVideo.createPooled(pool)
+    suspend fun createCustomVideoTrack(pool: CustomVideoBufferPool): PooledVideoTrack = customVideo.createPooled(pool)
 
     /**
      * Creates a video track for frames that already exist, such as from a video file or camera.
      * Send each frame with [ForwardVideoTrack.forwardFrame].
      * Publish the track with [setCustomSource].
      */
-    fun createCustomVideoTrack(): ForwardVideoTrack = customVideo.createForward()
+    suspend fun createCustomVideoTrack(): ForwardVideoTrack = customVideo.createForward()
 
     /**
      * Publishes [track] to the room under [sourceId], so other peers see it as a custom video.
@@ -637,15 +645,15 @@ class FishjamClient(
 
     /** Core events about local tracks, turned into WebRTC binds and [FishjamEvent]s. */
     private inner class LocalSourceSinkAdapter : LocalSourceSink {
-        override fun bind(trackId: String, track: org.webrtc.MediaStreamTrack, generation: Int) {
+        override suspend fun bind(trackId: String, track: org.webrtc.MediaStreamTrack, generation: Int) {
             session.bind(trackId, track, generation)
         }
 
-        override fun replace(trackId: String, track: org.webrtc.MediaStreamTrack) {
+        override suspend fun replace(trackId: String, track: org.webrtc.MediaStreamTrack) {
             session.replaceMedia(trackId, track)
         }
 
-        override fun mute(trackId: String) {
+        override suspend fun mute(trackId: String) {
             session.muteMedia(trackId)
         }
 
@@ -710,13 +718,13 @@ class FishjamClient(
         }
     }
 
-    private fun dispatch(event: CoreEvent) {
+    private suspend fun dispatch(event: CoreEvent) {
         val media = session.mediaSnapshot()
         applyState(event, media)
         eventHub.emit(eventMapper.map(event, media))
     }
 
-    private fun applyState(event: CoreEvent, media: Map<String, org.webrtc.MediaStreamTrack>) {
+    private suspend fun applyState(event: CoreEvent, media: Map<String, org.webrtc.MediaStreamTrack>) {
         peerTrackEventOf(event, media)?.let { peerTrack ->
             publishRoom(withLocalCamera(_roomState.value.applying(peerTrack)))
             return
