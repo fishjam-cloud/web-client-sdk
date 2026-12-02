@@ -89,6 +89,8 @@ pub enum JoinErrorReason {
     RoomNotFound,
     NodeNotFound,
     InvalidSdkVersion,
+    /// The socket closed before the peer connected. The server sent no reason.
+    SocketClosed,
 }
 
 /// Why `set_track_bandwidth` or `set_encoding_bandwidth` failed.
