@@ -9,6 +9,7 @@ import org.webrtc.RendererCommon
 import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoTrack
 
+/** How [VideoView] fits a frame into its space. [Contain] shows the whole frame. [Cover] fills the space. */
 enum class ObjectFit { Contain, Cover }
 
 internal data class VideoDisplayRect(val left: Int, val top: Int, val right: Int, val bottom: Int)
@@ -46,6 +47,10 @@ internal fun videoDisplayRect(
     return VideoDisplayRect(left, top, left + width, top + height)
 }
 
+/**
+ * Draws [track]. [mirror] flips it horizontally, which is usual for the local camera.
+ * [objectFit] chooses [ObjectFit.Contain] or [ObjectFit.Cover].
+ */
 @Composable
 fun VideoView(
     track: VideoTrack,
