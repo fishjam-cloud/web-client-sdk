@@ -77,6 +77,9 @@ nonisolated enum Fishjam_Sdk_JoinErrorReason: SwiftProtobuf.Enum, Swift.CaseIter
   case roomNotFound // = 2
   case nodeNotFound // = 3
   case invalidSdkVersion // = 4
+
+  /// The socket closed before the peer connected. The server sent no reason.
+  case socketClosed // = 5
   case UNRECOGNIZED(Int)
 
   init() {
@@ -90,6 +93,7 @@ nonisolated enum Fishjam_Sdk_JoinErrorReason: SwiftProtobuf.Enum, Swift.CaseIter
     case 2: self = .roomNotFound
     case 3: self = .nodeNotFound
     case 4: self = .invalidSdkVersion
+    case 5: self = .socketClosed
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -101,6 +105,7 @@ nonisolated enum Fishjam_Sdk_JoinErrorReason: SwiftProtobuf.Enum, Swift.CaseIter
     case .roomNotFound: return 2
     case .nodeNotFound: return 3
     case .invalidSdkVersion: return 4
+    case .socketClosed: return 5
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -112,6 +117,7 @@ nonisolated enum Fishjam_Sdk_JoinErrorReason: SwiftProtobuf.Enum, Swift.CaseIter
     .roomNotFound,
     .nodeNotFound,
     .invalidSdkVersion,
+    .socketClosed,
   ]
 
 }
@@ -1474,7 +1480,7 @@ nonisolated extension Fishjam_Sdk_AuthErrorReason: SwiftProtobuf._ProtoNameProvi
 }
 
 nonisolated extension Fishjam_Sdk_JoinErrorReason: SwiftProtobuf._ProtoNameProviding {
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0JOIN_ERROR_REASON_UNSPECIFIED\0\u{1}JOIN_ERROR_REASON_REACHED_PEERS_LIMIT\0\u{1}JOIN_ERROR_REASON_ROOM_NOT_FOUND\0\u{1}JOIN_ERROR_REASON_NODE_NOT_FOUND\0\u{1}JOIN_ERROR_REASON_INVALID_SDK_VERSION\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0JOIN_ERROR_REASON_UNSPECIFIED\0\u{1}JOIN_ERROR_REASON_REACHED_PEERS_LIMIT\0\u{1}JOIN_ERROR_REASON_ROOM_NOT_FOUND\0\u{1}JOIN_ERROR_REASON_NODE_NOT_FOUND\0\u{1}JOIN_ERROR_REASON_INVALID_SDK_VERSION\0\u{1}JOIN_ERROR_REASON_SOCKET_CLOSED\0")
 }
 
 nonisolated extension Fishjam_Sdk_TrackKind: SwiftProtobuf._ProtoNameProviding {

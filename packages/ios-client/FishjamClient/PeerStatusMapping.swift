@@ -13,6 +13,7 @@ public enum JoinErrorReason: String, Equatable {
     case roomNotFound = "room not found"
     case nodeNotFound = "node not found"
     case invalidSdkVersion = "invalid sdk version"
+    case socketClosed = "socket closed"
 }
 
 public struct ConnectionFailure: Equatable {
@@ -135,6 +136,8 @@ func joinReason(of error: Fishjam_Sdk_Error) -> JoinErrorReason? {
         return .nodeNotFound
     case .invalidSdkVersion:
         return .invalidSdkVersion
+    case .socketClosed:
+        return .socketClosed
     case .unspecified, .UNRECOGNIZED:
         return JoinErrorReason(rawValue: error.joinReason)
     }

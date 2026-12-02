@@ -34,6 +34,16 @@ final class PeerStatusMappingTests: XCTestCase {
         XCTAssertEqual(joinFailure(update)?.joinReason, .reachedPeersLimit)
     }
 
+    func testMapsSocketClosed() {
+        var error = Fishjam_Sdk_Error()
+        error.message = "socket closed"
+        error.joinErrorReason = .socketClosed
+        let update = status(of: .error, error: error)
+
+        XCTAssertEqual(update.peerStatus.failure?.joinReason, .socketClosed)
+        XCTAssertEqual(joinFailure(update)?.joinReason, .socketClosed)
+    }
+
     func testRoomNotFoundCarriesBothReasons() {
         var error = Fishjam_Sdk_Error()
         error.message = "room not found"
