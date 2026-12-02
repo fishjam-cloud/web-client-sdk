@@ -126,7 +126,7 @@ internal class ScreenShareController(
     }
 
     /** Stops screen sharing after the room is left. Keeps the error. */
-    fun reset() {
+    suspend fun reset() {
         epoch.incrementAndGet()
         host.removeLocalSource(SCREEN_SHARE_SOURCE_ID)
         runningTrack = null

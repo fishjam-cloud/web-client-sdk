@@ -1,5 +1,7 @@
 package io.fishjam.client
 
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -12,7 +14,7 @@ import uniffi.fishjam_core.CoreTrackType
 
 class LocalSourcesTest {
     @Test
-    fun setSendsAMediaIdToTheCore() {
+    fun setSendsAMediaIdToTheCore() = runTest(UnconfinedTestDispatcher()) {
         val core = FakeLocalSourceCore()
         val sources = LocalSources(core, FakeLocalSourceSink())
         sources.set("builtin.camera", VideoTrack(1), CoreTrackKind.VIDEO, CoreTrackType.CAMERA, 1)
@@ -24,7 +26,7 @@ class LocalSourcesTest {
     }
 
     @Test
-    fun publishedBindsTheTrackOfThatMedia() {
+    fun publishedBindsTheTrackOfThatMedia() = runTest(UnconfinedTestDispatcher()) {
         val core = FakeLocalSourceCore()
         val sink = FakeLocalSourceSink()
         val sources = LocalSources(core, sink)
@@ -37,7 +39,7 @@ class LocalSourcesTest {
     }
 
     @Test
-    fun publishedAgainAfterARejoinStillBinds() {
+    fun publishedAgainAfterARejoinStillBinds() = runTest(UnconfinedTestDispatcher()) {
         val core = FakeLocalSourceCore()
         val sink = FakeLocalSourceSink()
         val sources = LocalSources(core, sink)
@@ -50,7 +52,7 @@ class LocalSourcesTest {
     }
 
     @Test
-    fun replacedPutsTheNewTrackOnTheSameTrackId() {
+    fun replacedPutsTheNewTrackOnTheSameTrackId() = runTest(UnconfinedTestDispatcher()) {
         val core = FakeLocalSourceCore()
         val sink = FakeLocalSourceSink()
         val sources = LocalSources(core, sink)
@@ -65,7 +67,7 @@ class LocalSourcesTest {
     }
 
     @Test
-    fun aNewerMediaDropsTheOlderMediaOfTheSameSource() {
+    fun aNewerMediaDropsTheOlderMediaOfTheSameSource() = runTest(UnconfinedTestDispatcher()) {
         val core = FakeLocalSourceCore()
         val sink = FakeLocalSourceSink()
         val sources = LocalSources(core, sink)
@@ -79,14 +81,14 @@ class LocalSourcesTest {
     }
 
     @Test
-    fun unpublishedReportsTheTrackRemoved() {
+    fun unpublishedReportsTheTrackRemoved() = runTest(UnconfinedTestDispatcher()) {
         val sink = FakeLocalSourceSink()
         LocalSources(FakeLocalSourceCore(), sink).unpublished("t1")
         assertEquals(listOf("t1"), sink.removed)
     }
 
     @Test
-    fun aRejectedSourceKeepsItsMediaForALaterPublish() {
+    fun aRejectedSourceKeepsItsMediaForALaterPublish() = runTest(UnconfinedTestDispatcher()) {
         val core = FakeLocalSourceCore()
         val sink = FakeLocalSourceSink()
         val sources = LocalSources(core, sink)
@@ -98,7 +100,7 @@ class LocalSourcesTest {
     }
 
     @Test
-    fun removeDropsTheMediaAndTellsTheCore() {
+    fun removeDropsTheMediaAndTellsTheCore() = runTest(UnconfinedTestDispatcher()) {
         val core = FakeLocalSourceCore()
         val sink = FakeLocalSourceSink()
         val sources = LocalSources(core, sink)
@@ -111,7 +113,7 @@ class LocalSourcesTest {
     }
 
     @Test
-    fun muteTellsTheCoreAndTakesTheMediaOffTheSender() {
+    fun muteTellsTheCoreAndTakesTheMediaOffTheSender() = runTest(UnconfinedTestDispatcher()) {
         val core = FakeLocalSourceCore()
         val sink = FakeLocalSourceSink()
         val sources = LocalSources(core, sink)
@@ -128,7 +130,7 @@ class LocalSourcesTest {
     }
 
     @Test
-    fun aReplaceAfterMuteUnmutesTheSameTrack() {
+    fun aReplaceAfterMuteUnmutesTheSameTrack() = runTest(UnconfinedTestDispatcher()) {
         val core = FakeLocalSourceCore()
         val sink = FakeLocalSourceSink()
         val sources = LocalSources(core, sink)
@@ -146,7 +148,7 @@ class LocalSourcesTest {
     }
 
     @Test
-    fun aReplaceOfALiveTrackIsNotAnUnmute() {
+    fun aReplaceOfALiveTrackIsNotAnUnmute() = runTest(UnconfinedTestDispatcher()) {
         val core = FakeLocalSourceCore()
         val sink = FakeLocalSourceSink()
         val sources = LocalSources(core, sink)
@@ -161,7 +163,7 @@ class LocalSourcesTest {
     }
 
     @Test
-    fun aFailedSetDropsItsMedia() {
+    fun aFailedSetDropsItsMedia() = runTest(UnconfinedTestDispatcher()) {
         val core = FakeLocalSourceCore()
         core.failure = IllegalStateException("core is closed")
         val sink = FakeLocalSourceSink()
@@ -218,15 +220,15 @@ internal class FakeLocalSourceSink : LocalSourceSink {
     val mutedEvents = mutableListOf<String>()
     val unmutedEvents = mutableListOf<String>()
 
-    override fun bind(trackId: String, track: MediaStreamTrack, generation: Int) {
+    override suspend fun bind(trackId: String, track: MediaStreamTrack, generation: Int) {
         binds += trackId to track
     }
 
-    override fun replace(trackId: String, track: MediaStreamTrack) {
+    override suspend fun replace(trackId: String, track: MediaStreamTrack) {
         replacedMedia += trackId to track
     }
 
-    override fun mute(trackId: String) {
+    override suspend fun mute(trackId: String) {
         senderMuted += trackId
     }
 

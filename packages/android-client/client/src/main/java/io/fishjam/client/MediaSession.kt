@@ -298,8 +298,8 @@ internal class MediaSession(
     }
 
     /** Stops capture after the room generation has already moved on, as on leave. */
-    fun endScreenCapture() {
-        await { stopScreenCaptureOnThread() }
+    suspend fun endScreenCapture() {
+        onPeerThread { stopScreenCaptureOnThread() }
     }
 
     /**
@@ -310,7 +310,7 @@ internal class MediaSession(
         executor.execute { closePeerConnection() }
     }
 
-    fun createCustomVideoTrack(): Pair<VideoSource, VideoTrack> = await {
+    suspend fun createCustomVideoTrack(): Pair<VideoSource, VideoTrack> = onPeerThread {
         val source = ensureFactory().createVideoSource(false)
         source.capturerObserver.onCapturerStarted(true)
         val track = ensureFactory().createVideoTrack(java.util.UUID.randomUUID().toString(), source)
@@ -319,18 +319,19 @@ internal class MediaSession(
         source to track
     }
 
+    /** Called when a custom track stops. Runs in order on the peer thread, and the caller does not wait. */
     fun unregisterCustomTrack(track: MediaStreamTrack) {
-        await {
+        executor.execute {
             customTracks.remove(track)
             forgetLocalTrack(track)
         }
     }
 
-    fun bind(trackId: String, track: MediaStreamTrack, generation: Int) {
-        await {
+    suspend fun bind(trackId: String, track: MediaStreamTrack, generation: Int) {
+        onPeerThread {
             val custom = customTracks.contains(track)
-            if (!custom && generation != appliedGeneration) return@await
-            if (!custom && track !== localVideo && track !== localAudio && track !== localScreen) return@await
+            if (!custom && generation != appliedGeneration) return@onPeerThread
+            if (!custom && track !== localVideo && track !== localAudio && track !== localScreen) return@onPeerThread
             media[trackId] = track
             fishjamIdByWebrtcId[track.id()] = trackId
             onMediaChanged()
@@ -341,8 +342,8 @@ internal class MediaSession(
      * Puts [track] on the sender of [trackId] in place of the current media. The track id does not change.
      * When the sender does not exist yet, the new media is used when it is added.
      */
-    fun replaceMedia(trackId: String, track: MediaStreamTrack) {
-        await {
+    suspend fun replaceMedia(trackId: String, track: MediaStreamTrack) {
+        onPeerThread {
             media[trackId]?.let { previous -> fishjamIdByWebrtcId.remove(previous.id()) }
             media[trackId] = track
             fishjamIdByWebrtcId[track.id()] = trackId
@@ -352,8 +353,8 @@ internal class MediaSession(
     }
 
     /** Takes the media off the sender of [trackId]. The track stays in the room, muted. */
-    fun muteMedia(trackId: String) {
-        await {
+    suspend fun muteMedia(trackId: String) {
+        onPeerThread {
             media.remove(trackId)?.let { previous -> fishjamIdByWebrtcId.remove(previous.id()) }
             connection?.let { pc -> senderFor(pc, trackId)?.setTrack(null, false) }
             onMediaChanged()
@@ -386,27 +387,7 @@ internal class MediaSession(
      */
     private suspend fun <T> onPeerThread(block: () -> T): T = withContext(NonCancellable + peerDispatcher) { block() }
 
-    /** Blocks the calling thread until [block] returns on the peer thread. For callers that cannot suspend. */
-    private fun <T> await(block: () -> T): T {
-        val result = arrayOfNulls<Any>(1)
-        val error = arrayOfNulls<Throwable>(1)
-        val done = CountDownLatch(1)
-        executor.execute {
-            try {
-                result[0] = block()
-            } catch (thrown: Throwable) {
-                error[0] = thrown
-            } finally {
-                done.countDown()
-            }
-        }
-        done.await()
-        error[0]?.let { throw it }
-        @Suppress("UNCHECKED_CAST")
-        return result[0] as T
-    }
-
-    internal fun peerConnectionFactory(): PeerConnectionFactory = await { ensureFactory() }
+    internal suspend fun peerConnectionFactory(): PeerConnectionFactory = onPeerThread { ensureFactory() }
 
     private fun ensureFactory(): PeerConnectionFactory {
         factory?.let { return it }

@@ -110,7 +110,7 @@ internal class CustomVideoFactory(private val session: MediaSession) {
         return pool
     }
 
-    fun createPooled(pool: CustomVideoBufferPool): PooledVideoTrack {
+    suspend fun createPooled(pool: CustomVideoBufferPool): PooledVideoTrack {
         pool.gate.attach()
         try {
             val (source, track) = session.createCustomVideoTrack()
@@ -134,7 +134,7 @@ internal class CustomVideoFactory(private val session: MediaSession) {
         }
     }
 
-    fun createForward(): ForwardVideoTrack {
+    suspend fun createForward(): ForwardVideoTrack {
         val (source, track) = session.createCustomVideoTrack()
         val delivery = CustomVideoFrameDelivery(source, null, 0, 0)
         delivery.start()
