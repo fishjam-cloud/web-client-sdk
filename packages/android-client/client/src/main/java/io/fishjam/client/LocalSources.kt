@@ -17,13 +17,13 @@ internal interface LocalSourceCore {
 /** What [LocalSources] reports to: the WebRTC session and the app's events. */
 internal interface LocalSourceSink {
     /** Gives the media for [trackId] to the session, so it can go on that track's sender. */
-    fun bind(trackId: String, track: MediaStreamTrack, generation: Int)
+    suspend fun bind(trackId: String, track: MediaStreamTrack, generation: Int)
 
     /** Puts [track] on the sender of [trackId]. The track id does not change. */
-    fun replace(trackId: String, track: MediaStreamTrack)
+    suspend fun replace(trackId: String, track: MediaStreamTrack)
 
     /** Takes the media off the sender of [trackId]. The track stays in the room. */
-    fun mute(trackId: String)
+    suspend fun mute(trackId: String)
 
     fun localTrackAdded(trackId: String, type: CoreTrackType)
 
@@ -74,13 +74,13 @@ internal class LocalSources(
         core.removeLocalSource(sourceId)
     }
 
-    fun published(mediaId: String, trackId: String) {
+    suspend fun published(mediaId: String, trackId: String) {
         val entry = take(mediaId) ?: return
         sink.localTrackAdded(trackId, entry.type)
         sink.bind(trackId, entry.track, entry.generation)
     }
 
-    fun replaced(mediaId: String, trackId: String) {
+    suspend fun replaced(mediaId: String, trackId: String) {
         val entry = take(mediaId) ?: return
         val wasMuted = synchronized(lock) { mutedTracks.remove(trackId) }
         sink.replace(trackId, entry.track)
@@ -88,7 +88,7 @@ internal class LocalSources(
     }
 
     /** The track stays in the room, so only its media goes. Its next [replaced] unmutes it. */
-    fun muted(trackId: String) {
+    suspend fun muted(trackId: String) {
         synchronized(lock) { mutedTracks.add(trackId) }
         sink.mute(trackId)
         sink.localTrackMuted(trackId)
