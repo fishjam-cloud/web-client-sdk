@@ -370,6 +370,7 @@ internal class MediaSession(
 
                 override fun onSetSuccess() {
                     executor.execute {
+                        if (connection !== pc) return@execute
                         val mids = HashMap<String, String>()
                         pc.transceivers.forEach { transceiver ->
                             val mid = transceiver.mid ?: return@forEach
@@ -411,6 +412,7 @@ internal class MediaSession(
 
                 override fun onSetSuccess() {
                     executor.execute {
+                        if (connection !== pc) return@execute
                         call(
                             SdkApi.SdkRequest
                                 .newBuilder()
