@@ -13,7 +13,7 @@ use crate::reconnect::{
     classify_network_change, NetworkChange, ReconnectConfig, ReconnectManager, ReconnectOutcome,
 };
 use crate::sdk::{
-    ClientConfig, CoreError, IceServer, NegotiationStatus, PeerState, PeerStatus,
+    ClientConfig, CoreError, IceServer, JoinErrorReason, NegotiationStatus, PeerState, PeerStatus,
     ReconnectionStatus, RoomState, SdkEvent, SdpType, TrackKind, TrackMetadata, TrackState,
     VadStatus, Variant,
 };
@@ -984,13 +984,20 @@ impl State {
         log::warn!("Socket closed with reason: {reason}");
         self.socket = None;
         self.socket_open = false;
+        let joined = self.joined_or_reconnecting();
+
         let normalized = normalize_close_reason(reason);
         if auth_error_reason(&normalized).is_some() || join_error_reason(&normalized).is_some() {
             self.fail_terminally(error(&normalized), events);
             return;
         }
 
-        let error = failed(format!("Socket closed: {reason}"));
+        let error = CoreError::Failed {
+            detail: format!("Socket closed: {reason}"),
+            auth_reason: None,
+            // A close before the peer connects gets its own join reason.
+            join_reason: (!joined).then_some(JoinErrorReason::SocketClosed),
+        };
         let outcome = self.reconnect.on_retryable_loss();
         self.apply_reconnect_outcome(outcome, error, events);
     }

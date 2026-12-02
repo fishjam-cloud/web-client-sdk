@@ -89,6 +89,8 @@ pub enum JoinErrorReason {
     RoomNotFound,
     NodeNotFound,
     InvalidSdkVersion,
+    /// The socket closed before the peer connected. The server sent no reason.
+    SocketClosed,
 }
 
 /// "room not found" is both an auth and a join reason, so `Failed` can carry both.
