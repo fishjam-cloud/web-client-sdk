@@ -14,17 +14,20 @@ import uniffi.fishjam_core.CoreTrackState
 import uniffi.fishjam_core.CoreTrackType
 import uniffi.fishjam_core.CoreVadStatus
 
+/** Server metadata for one track: its type, whether it is paused, and an optional display name. */
 data class TrackMetadata(
     val type: String,
     val paused: Boolean,
     val displayName: String?
 )
 
+/** Whether a microphone track is currently speech or silence. */
 enum class VadStatus {
     Silence,
     Speech
 }
 
+/** One media track in the room. [videoTrack] or [audioTrack] is set when this device can play it. */
 data class Track(
     val trackId: String,
     val metadata: TrackMetadata?,
@@ -45,6 +48,7 @@ data class Metadata(
     val server: JsonElement? = null
 )
 
+/** One peer and the tracks the app can render. Camera, microphone, and screen share are also split out. */
 data class PeerWithTracks(
     val id: String,
     /** [Metadata.peer] set by the peer, and [Metadata.server] set by the server. */
@@ -58,6 +62,7 @@ data class PeerWithTracks(
     val customAudioTracks: List<Track>
 )
 
+/** The local peer and the remote peers currently in the room. [Empty] before join and after leave. */
 data class RoomState(
     val localPeer: PeerWithTracks?,
     val remotePeers: List<PeerWithTracks>

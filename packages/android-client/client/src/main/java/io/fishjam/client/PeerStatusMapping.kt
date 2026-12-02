@@ -7,6 +7,7 @@ import uniffi.fishjam_core.CoreJoinErrorReason
 import uniffi.fishjam_core.CorePeerStatus
 import uniffi.fishjam_core.CoreReconnectionStatus
 
+/** Why the peer token was rejected. */
 enum class AuthErrorReason(val rawValue: String) {
     MissingToken("missing token"),
     InvalidToken("invalid token"),
@@ -19,6 +20,7 @@ enum class AuthErrorReason(val rawValue: String) {
     }
 }
 
+/** Why [FishjamClient.joinRoom] failed after the token was accepted. [SocketClosed] means the socket closed first. */
 enum class JoinErrorReason(val rawValue: String) {
     ReachedPeersLimit("reached peers limit"),
     RoomNotFound("room not found"),
@@ -31,6 +33,7 @@ enum class JoinErrorReason(val rawValue: String) {
     }
 }
 
+/** Where this client is in joining a room. [Error] is a failed join or a socket that closed before join. */
 sealed class PeerStatus {
     data object Idle : PeerStatus()
 
