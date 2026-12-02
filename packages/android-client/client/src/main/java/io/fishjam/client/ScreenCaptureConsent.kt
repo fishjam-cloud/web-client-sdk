@@ -60,10 +60,13 @@ internal class ScreenCaptureConsentActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val token = intent.getStringExtra(EXTRA_TOKEN)
-        if (savedInstanceState != null || token.isNullOrEmpty()) {
+        if (token.isNullOrEmpty()) {
             if (!isFinishing) finish()
             return
         }
+        // Recreated after a configuration change, such as dark mode. The system dialog
+        // is still open and its result reaches this instance, so keep waiting.
+        if (savedInstanceState != null) return
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
         if (manager == null) {
             deliver(null)
