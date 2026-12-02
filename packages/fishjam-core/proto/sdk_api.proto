@@ -87,6 +87,8 @@ enum JoinErrorReason {
   JOIN_ERROR_REASON_ROOM_NOT_FOUND = 2;
   JOIN_ERROR_REASON_NODE_NOT_FOUND = 3;
   JOIN_ERROR_REASON_INVALID_SDK_VERSION = 4;
+  // The socket closed before the peer connected. The server sent no reason.
+  JOIN_ERROR_REASON_SOCKET_CLOSED = 5;
 }
 
 message Error {

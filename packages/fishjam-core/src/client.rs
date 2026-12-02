@@ -595,12 +595,19 @@ impl State {
         log::warn!("Socket closed with reason: {reason}");
         self.socket = None;
         self.socket_open = false;
+        let joined = self.peer_status == PeerStatus::Connected;
 
         let normalized = normalize_close_reason(reason);
         let error = if auth_error_reason(&normalized).is_some()
             || join_error_reason(&normalized).is_some()
         {
             error(&normalized)
+        } else if !joined {
+            Error {
+                message: format!("Socket closed: {reason}"),
+                join_error_reason: crate::sdk::JoinErrorReason::SocketClosed as i32,
+                ..Default::default()
+            }
         } else {
             Error {
                 message: format!("Socket closed: {reason}"),
