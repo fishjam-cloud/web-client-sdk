@@ -23,7 +23,8 @@ enum class JoinErrorReason(val rawValue: String) {
     ReachedPeersLimit("reached peers limit"),
     RoomNotFound("room not found"),
     NodeNotFound("node not found"),
-    InvalidSdkVersion("invalid sdk version");
+    InvalidSdkVersion("invalid sdk version"),
+    SocketClosed("socket closed");
 
     companion object {
         fun fromRaw(value: String): JoinErrorReason? = entries.firstOrNull { it.rawValue == value }
@@ -130,5 +131,6 @@ private fun joinReasonOf(error: CoreException): JoinErrorReason? = when ((error 
     CoreJoinErrorReason.ROOM_NOT_FOUND -> JoinErrorReason.RoomNotFound
     CoreJoinErrorReason.NODE_NOT_FOUND -> JoinErrorReason.NodeNotFound
     CoreJoinErrorReason.INVALID_SDK_VERSION -> JoinErrorReason.InvalidSdkVersion
+    CoreJoinErrorReason.SOCKET_CLOSED -> JoinErrorReason.SocketClosed
     null -> null
 }

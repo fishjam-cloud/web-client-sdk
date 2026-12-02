@@ -50,12 +50,8 @@ class PeerStatusMappingTest {
     fun mapsSocketClosed() {
         val update =
             statusOf(
-                SdkApi.PeerStatus.PEER_STATUS_ERROR,
-                SdkApi.Error
-                    .newBuilder()
-                    .setMessage("socket closed")
-                    .setJoinErrorReason(SdkApi.JoinErrorReason.JOIN_ERROR_REASON_SOCKET_CLOSED)
-                    .build()
+                CorePeerStatus.ERROR,
+                coreFailure("socket closed", join = CoreJoinErrorReason.SOCKET_CLOSED)
             )
         val error = update.peerStatus as PeerStatus.Error
 
