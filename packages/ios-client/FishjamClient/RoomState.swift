@@ -4,17 +4,20 @@ import WebRTC
 public typealias VideoTrack = RTCVideoTrack
 public typealias AudioTrack = RTCAudioTrack
 
+/// Server metadata for one track: its type, whether it is paused, and an optional display name.
 public struct TrackMetadata {
     public var type: String
     public var paused: Bool
     public var displayName: String?
 }
 
+/// Whether a microphone track is currently speech or silence.
 public enum VadStatus: Equatable {
     case silence
     case speech
 }
 
+/// One media track in the room. `videoTrack` or `audioTrack` is set when this device can play it.
 public struct Track {
     public var trackId: String
     public var metadata: TrackMetadata?
@@ -25,11 +28,13 @@ public struct Track {
     public var vadStatus = VadStatus.silence
 }
 
+/// Peer metadata from the app, and server metadata attached to the same peer.
 public struct Metadata {
     public var peer: Any?
     public var server: Any?
 }
 
+/// One peer and the tracks the app can render. Camera, microphone, and screen share are also split out.
 public struct PeerWithTracks {
     public var id: String
     public var metadata: Metadata?
@@ -54,6 +59,7 @@ public struct PeerWithTracks {
     )
 }
 
+/// The local peer and the remote peers currently in the room. `empty` before join and after leave.
 public struct RoomState {
     public var localPeer: PeerWithTracks?
     public var remotePeers: [PeerWithTracks]

@@ -14,9 +14,12 @@ private final class CoreListener: CoreEventListener, @unchecked Sendable {
     }
 }
 
+/// Connects to one Fishjam room, publishes local media, and exposes the room to the app.
 public final class FishjamClient: ObservableObject, @unchecked Sendable {
     let fishjamId: String
+    /// Idle, connecting, connected, or the error that stopped the join.
     @Published public private(set) var peerStatus = PeerStatus.idle
+    /// The local peer and the remote peers. `empty` before join and after `leaveRoom()`.
     @Published public private(set) var roomState = RoomState.empty
     /// Peer id to speaking. Remote peers follow the server. The local peer follows the microphone level.
     @Published public private(set) var voiceActivity: [String: Bool] = [:]
@@ -30,17 +33,26 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
     @Published public internal(set) var dataChannelError: Error?
     var localVadStatus = VadStatus.silence
     var localVoiceTask: Task<Void, Never>?
+    /// `true` while the camera is started, including before the peer is connected.
     public var isCameraOn: Bool { camera.isOn }
+    /// The camera in use, or nil when the camera is off.
     public var currentCamera: CameraDevice? { camera.currentCamera }
+    /// `true` while the microphone is started.
     public var isMicrophoneOn: Bool { microphone.isOn }
+    /// `true` while screen sharing is started.
     public var isScreenSharing: Bool { screenShare.isOn }
+    /// The last camera failure. Cleared by the next successful start.
     public var cameraDeviceError: DeviceError? { camera.deviceError }
+    /// The last microphone failure. Cleared by the next successful start.
     public var microphoneDeviceError: DeviceError? { microphone.deviceError }
+    /// The last screen-share failure. Cleared by the next successful start.
     public var screenShareError: DeviceError? { screenShare.deviceError }
     /// App Group and Broadcast Upload Extension ids. When nil, Info.plist keys
     /// `RTCAppGroupIdentifier` and `RTCScreenSharingExtension` are used.
     public var screenShareConfig: ScreenShareConfig?
+    /// The audio output the system is using, or nil before one is chosen.
     @Published public private(set) var currentAudioOutput: AudioDevice?
+    /// Outputs the app can show. A specific Bluetooth or AirPlay device is chosen with `showAudioRoutePicker()`.
     @Published public private(set) var availableAudioOutputs: [AudioDevice] = []
     /// When set, the client starts a CallKit session once the peer is connected and ends it when
     /// the room ends. Reconnecting keeps the session. Set it before `joinRoom`.
@@ -186,6 +198,9 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
         eventHub.stream()
     }
 
+    /// Connects with `peerToken`. Returns when the server accepts the peer.
+    /// Throws `JoinRoomError` when auth or join fails, or the socket closes first.
+    /// `peerMetadata` is JSON visible to the other peers.
     public func joinRoom(peerToken: String, peerMetadata: [String: Any] = [:]) async throws {
         let metadata = try JSONSerialization.data(withJSONObject: peerMetadata)
         let metadataJSON = String(data: metadata, encoding: .utf8) ?? "{}"
@@ -335,6 +350,7 @@ extension FishjamClient {
         audioLevel(await session.statistics(trackId: trackId))
     }
 
+    /// Caps the outgoing bitrate of `trackId`.
     public func setTrackBandwidth(trackId: String, limit: BandwidthLimit) throws {
         try mediaCall {
             try $0.setTrackBandwidth(trackId: trackId, singleKbps: limit.singleKbps, layers: limit.layers)
@@ -342,6 +358,7 @@ extension FishjamClient {
         eventHub.emit(.localTrackBandwidthSet(trackId: trackId, limit: limit))
     }
 
+    /// Caps one simulcast `variant` of `trackId`, in kilobits per second.
     public func setEncodingBandwidth(trackId: String, variant: Variant, kbps: Int) throws {
         try mediaCall {
             try $0.setEncodingBandwidth(trackId: trackId, variant: variant.core, kbps: nonNegativeKbps(kbps))
@@ -349,12 +366,14 @@ extension FishjamClient {
         eventHub.emit(.localTrackEncodingBandwidthSet(trackId: trackId, variant: variant, kbps: kbps))
     }
 
+    /// Asks the server to send `variant` for the remote track `trackId`.
     public func setReceivedQuality(trackId: String, variant: Variant) throws {
         try mediaCall {
             try $0.setTargetTrackVariant(trackId: trackId, variant: variant.core)
         }
     }
 
+    /// Replaces this peer's metadata. Other peers see it on the next room update.
     public func updatePeerMetadata(_ peerMetadata: [String: Any]) throws {
         let data = try JSONSerialization.data(withJSONObject: peerMetadata)
         let metadataJSON = String(data: data, encoding: .utf8) ?? "{}"
@@ -366,6 +385,7 @@ extension FishjamClient {
         eventHub.emit(.localPeerMetadataChanged(metadata: peerMetadata))
     }
 
+    /// Cameras on this device. Call it after the camera permission is granted.
     public func cameraDevices() -> [CameraDevice] {
         camera.devices()
     }
@@ -449,10 +469,12 @@ extension FishjamClient {
         try await camera.start()
     }
 
+    /// Stops the camera and unpublishes it.
     public func stopCamera() async throws {
         try await camera.stop()
     }
 
+    /// Starts the camera when it is off, and stops it when it is on.
     public func toggleCamera() async throws {
         try await camera.toggle()
     }
@@ -462,10 +484,12 @@ extension FishjamClient {
         try await microphone.start()
     }
 
+    /// Stops the microphone and unpublishes it.
     public func stopMicrophone() async throws {
         try await microphone.stop()
     }
 
+    /// Starts the microphone when it is off, and stops it when it is on.
     public func toggleMicrophone() async throws {
         try await microphone.toggle()
     }
