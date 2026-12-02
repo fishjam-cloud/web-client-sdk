@@ -13,6 +13,11 @@ settings:
   CODE_SIGN_STYLE: Automatic
   DEVELOPMENT_TEAM: 37994Y34H9
   EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+packages:
+  FishjamWebRTC:
+    url: https://github.com/fishjam-cloud/webrtc
+    # Pinned to the commit of tag v124.0.2.4. SPM cannot read the four-part tag as a version.
+    revision: 60a24e02ee64a5ef465fc3b6017e633140473a8d
 projectReferences:
   FishjamClient:
     path: ../../packages/ios-client/FishjamClient.xcodeproj
@@ -25,8 +30,9 @@ targets:
     dependencies:
       - target: FishjamClient/FishjamClient
         embed: true
-      - framework: ../../packages/ios-client/Vendor/WebRTC.xcframework
-        embed: true
+      - package: FishjamWebRTC
+        product: WebRTC
+        embed: false
     settings:
       GENERATE_INFOPLIST_FILE: YES
       INFOPLIST_KEY_UILaunchScreen_Generation: YES
