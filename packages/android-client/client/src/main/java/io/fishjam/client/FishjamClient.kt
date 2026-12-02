@@ -107,7 +107,8 @@ class FishjamClient(
     private val coreListener =
         object : CoreEventListener {
             override fun onEvent(event: CoreEvent) {
-                scope.launch {
+                // Not Main.immediate: an event must queue behind the calls already on the main thread.
+                scope.launch(Dispatchers.Main) {
                     if (closed.get()) return@launch
                     dispatch(event)
                 }
