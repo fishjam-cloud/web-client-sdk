@@ -17,7 +17,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
 import org.webrtc.Camera1Enumerator
@@ -63,6 +66,7 @@ internal class MediaSession(
 ) {
     private val appContext = context.applicationContext
     private val executor = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "fishjam-pc") }
+    private val peerDispatcher = executor.asCoroutineDispatcher()
     private val media = ConcurrentHashMap<String, MediaStreamTrack>()
 
     // Keeps the sender id, not the RtpSender. WebRTC disposes the senders it handed out each time
@@ -213,24 +217,25 @@ internal class MediaSession(
         return listedCameras(enumerator.deviceNames.toList()) { name -> enumerator.isFrontFacing(name) }
     }
 
-    fun startCamera(generation: Int, deviceId: String?, stillCurrent: () -> Boolean): OpenedCamera? = await {
-        if (generation != appliedGeneration || !stillCurrent()) {
-            null
-        } else {
-            startCameraOnThread(deviceId)
+    suspend fun startCamera(generation: Int, deviceId: String?, stillCurrent: () -> Boolean): OpenedCamera? =
+        onPeerThread {
+            if (generation != appliedGeneration || !stillCurrent()) {
+                null
+            } else {
+                startCameraOnThread(deviceId)
+            }
         }
-    }
 
     /**
      * Changes the open camera. The same [VideoTrack] stays on the sender.
      * A finished capture generation is ignored, including a switch error.
      */
-    fun switchCamera(generation: Int, deviceId: String) {
-        await {
-            if (generation != appliedGeneration) return@await
+    suspend fun switchCamera(generation: Int, deviceId: String) {
+        onPeerThread {
+            if (generation != appliedGeneration) return@onPeerThread
             val device = requireListedCamera(cameraDevices(), deviceId)
             val current = capturer ?: throw CameraNotFoundException()
-            if (currentCameraName == device.deviceId) return@await
+            if (currentCameraName == device.deviceId) return@onPeerThread
             val done = CountDownLatch(1)
             var failure: String? = null
             current.switchCamera(
@@ -247,14 +252,14 @@ internal class MediaSession(
                 device.deviceId
             )
             val finished = done.await(5, TimeUnit.SECONDS)
-            if (generation != appliedGeneration) return@await
+            if (generation != appliedGeneration) return@onPeerThread
             if (!finished) throw IllegalStateException("Camera switch timed out")
             failure?.let { message -> throw IllegalStateException(message) }
             currentCameraName = device.deviceId
         }
     }
 
-    fun startMicrophone(generation: Int, stillCurrent: () -> Boolean): AudioTrack? = await {
+    suspend fun startMicrophone(generation: Int, stillCurrent: () -> Boolean): AudioTrack? = onPeerThread {
         if (generation != appliedGeneration || !stillCurrent()) {
             null
         } else {
@@ -262,23 +267,23 @@ internal class MediaSession(
         }
     }
 
-    fun stopCamera(generation: Int) {
-        await {
+    suspend fun stopCamera(generation: Int) {
+        onPeerThread {
             if (generation == appliedGeneration) stopCameraOnThread()
         }
     }
 
-    fun stopMicrophone(generation: Int) {
-        await {
+    suspend fun stopMicrophone(generation: Int) {
+        onPeerThread {
             if (generation == appliedGeneration) stopMicrophoneOnThread()
         }
     }
 
-    fun startScreenCapture(
+    suspend fun startScreenCapture(
         generation: Int,
         mediaProjectionPermissionResultData: Intent,
         stillCurrent: () -> Boolean
-    ): VideoTrack? = await {
+    ): VideoTrack? = onPeerThread {
         if (generation != appliedGeneration || !stillCurrent()) {
             null
         } else {
@@ -286,8 +291,8 @@ internal class MediaSession(
         }
     }
 
-    fun stopScreenCapture(generation: Int) {
-        await {
+    suspend fun stopScreenCapture(generation: Int) {
+        onPeerThread {
             if (generation == appliedGeneration) stopScreenCaptureOnThread()
         }
     }
@@ -302,7 +307,7 @@ internal class MediaSession(
      * their tracks stay in [media], so the next connection sends them again.
      */
     fun closeConnection() {
-        await { closePeerConnection() }
+        executor.execute { closePeerConnection() }
     }
 
     fun createCustomVideoTrack(): Pair<VideoSource, VideoTrack> = await {
@@ -374,6 +379,14 @@ internal class MediaSession(
         executor.shutdown()
     }
 
+    /**
+     * Runs [block] on the peer thread and suspends the caller until it returns, so the calling thread
+     * is free meanwhile. It is not cancellable once queued: the work runs anyway, and a camera it opens
+     * must come back to the caller, or it would leak.
+     */
+    private suspend fun <T> onPeerThread(block: () -> T): T = withContext(NonCancellable + peerDispatcher) { block() }
+
+    /** Blocks the calling thread until [block] returns on the peer thread. For callers that cannot suspend. */
     private fun <T> await(block: () -> T): T {
         val result = arrayOfNulls<Any>(1)
         val error = arrayOfNulls<Throwable>(1)
