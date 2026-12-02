@@ -31,9 +31,7 @@ final class PeerStatusMappingTests: XCTestCase {
     }
 
     func testMapsSocketClosed() {
-        var error = Fishjam_Sdk_Error()
-        error.message = "socket closed"
-        error.joinErrorReason = .socketClosed
+        let error = coreFailure("socket closed", join: .socketClosed)
         let update = status(of: .error, error: error)
 
         XCTAssertEqual(update.peerStatus.failure?.joinReason, .socketClosed)
