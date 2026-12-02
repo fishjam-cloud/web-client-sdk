@@ -10,10 +10,12 @@ extension FishjamClient {
         try await screenShare.start(presentPicker: presentPicker)
     }
 
+    /// Stops screen sharing and unpublishes it.
     public func stopScreenShare() async throws {
         try await screenShare.stop()
     }
 
+    /// Starts screen sharing when it is off, and stops it when it is on.
     public func toggleScreenShare() async throws {
         try await screenShare.toggle()
     }
