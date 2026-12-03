@@ -21,8 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Lists, reads and switches the Android audio output. Port of the Flutter
- * SDK's AudioOutputManager. Route changes are published on
+ * Lists, reads and switches the Android audio output. Route changes are published on
  * [currentAudioOutput] and [availableAudioOutputs]. Call [selectAudioOutput]
  * from the main thread.
  */
