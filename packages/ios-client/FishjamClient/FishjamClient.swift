@@ -41,6 +41,8 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
     private var cameraPublishTask: Task<Void, Never>?
     private var microphonePublishTask: Task<Void, Never>?
     private var preferredCameraId: String?
+    /// Set by `selectCamera` while the camera is off. A start that is already opening the camera switches to it.
+    private var selectedWhileOffCameraId: String?
     private var cameraTrackIds: [String] = []
     private var microphoneTrackIds: [String] = []
     private var localCamera: VideoTrack?
@@ -277,6 +279,7 @@ extension FishjamClient {
 
     /// Switches to `deviceId` from `cameraDevices()`.
     /// An open camera stays the same video track, so the room and the published track stay.
+    /// When the camera is off, it stays off and the next `startCamera()` opens `deviceId`.
     public func selectCamera(deviceId: String) async throws {
         let device = try requireListedCamera(cameraDevices(), deviceId: deviceId)
         let selection = await MainActor.run { () -> CameraSelection in
@@ -297,7 +300,10 @@ extension FishjamClient {
                 self.currentCamera = device
             }
         case .stopped:
-            try await startCamera(deviceId: device.deviceId)
+            await MainActor.run {
+                self.preferredCameraId = device.deviceId
+                self.selectedWhileOffCameraId = device.deviceId
+            }
         }
     }
 
@@ -318,10 +324,12 @@ extension FishjamClient {
             deviceId: deviceId,
             isCurrent: { self.cameraEpochValue() == epoch }
         ) else { return }
-        await MainActor.run {
+        let selected = await MainActor.run { () -> String? in
             guard self.deviceCaptureCurrent(generation: generation, epoch: epoch, camera: true) else {
-                return
+                return nil
             }
+            let selected = self.selectedWhileOffCameraId
+            self.selectedWhileOffCameraId = nil
             self.isCameraOn = true
             self.preferredCameraId = opened.device.deviceId
             self.currentCamera = opened.device
@@ -337,6 +345,10 @@ extension FishjamClient {
                     camera: true
                 )
             }
+            return selected == opened.device.deviceId ? nil : selected
+        }
+        if let selected, cameraDevices().contains(where: { $0.deviceId == selected }) {
+            try await selectCamera(deviceId: selected)
         }
     }
 
