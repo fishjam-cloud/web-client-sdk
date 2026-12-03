@@ -2,7 +2,7 @@ import Foundation
 
 /// How the host app finds the Broadcast Upload Extension and the App Group socket.
 ///
-/// When omitted, the SDK reads the same Info.plist keys the React Native plugin writes:
+/// When omitted, the SDK reads these Info.plist keys:
 /// `RTCAppGroupIdentifier` and `RTCScreenSharingExtension`.
 public struct ScreenShareConfig: Equatable, Sendable {
     public let appGroupId: String
