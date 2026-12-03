@@ -475,7 +475,7 @@ fn airplane_mode_waits_and_reconnects_when_the_network_returns() {
 }
 
 #[test]
-fn network_returning_retries_even_after_attempts_were_spent_offline() {
+fn network_returning_after_error_does_not_reconnect() {
     let h = harness(FISHJAM_ID);
     h.client.network_status_changed(true, "wifi");
     join_and_connect(&h, "token", "{}", "local-id");
@@ -493,10 +493,12 @@ fn network_returning_retries_even_after_attempts_were_spent_offline() {
     h.client.network_status_changed(false, "");
     h.client.network_status_changed(true, "wifi");
 
-    assert_eq!(h.socket.state.lock().unwrap().connect_count, connects + 1);
+    // Error is final: the network coming back does not rejoin on its own.
+    assert_eq!(h.socket.state.lock().unwrap().connect_count, connects);
+    assert_eq!(h.client.peer_status(), PeerStatus::Error);
     assert_eq!(
         h.events.reconnection_statuses().last(),
-        Some(&ReconnectionStatus::Reconnecting)
+        Some(&ReconnectionStatus::Error)
     );
 }
 

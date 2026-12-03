@@ -281,18 +281,8 @@ impl ReconnectManager {
         if self.terminal {
             return ReconnectOutcome::None;
         }
-        // Attempts can be spent before the platform reports that the
-        // network is gone (the socket dies first). Coming back online
-        // starts a fresh cycle instead of staying failed.
-        if self.state == ReconnectState::Failed {
-            self.state = ReconnectState::Reconnecting;
-            self.attempts_on_this_network = 0;
-            self.total_attempts = 0;
-            self.attempt_in_progress = false;
-            self.retry_scheduled = false;
-            self.generation += 1;
-            return ReconnectOutcome::StartAttemptNow { emit_started: true };
-        }
+        // Failed is final: a network change does not restart a reconnection
+        // that already gave up. Only `reset` (a new join) does.
         if self.state != ReconnectState::Reconnecting {
             return ReconnectOutcome::None;
         }
