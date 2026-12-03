@@ -268,7 +268,7 @@ class FishjamClient(
 
     /**
      * Leaves the room. The camera and microphone stay on and are published again on the next join.
-     * Screen share ends, as in React Native. Custom sources stay set and are published again on the next join.
+     * Screen share ends. Custom sources stay set and are published again on the next join.
      */
     suspend fun leaveRoom() {
         synchronized(joinLock) {
