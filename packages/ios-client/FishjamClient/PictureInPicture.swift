@@ -294,7 +294,7 @@ private func pin(_ view: UIView, to container: UIView) {
 }
 
 extension View {
-    /// Makes this view the one PiP animates from, like `pip` on the local tile in React Native.
+    /// Makes this view the one PiP animates from.
     /// Put it on a view that stays on screen during the call, such as the local camera tile.
     public func pictureInPictureSource(_ controller: PictureInPictureController?) -> some View {
         background(PipSourceView(controller: controller))
