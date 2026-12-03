@@ -28,15 +28,16 @@ final class CallKitTests: XCTestCase {
     }
 
     func testStartsWhenConnectedAndEndsWhenTheRoomEnds() {
-        XCTAssertEqual(step(from: .idle, to: .connecting, started: false), CallKitSessionStep.none)
-        XCTAssertEqual(step(from: .connecting, to: .connected, started: false), .start(config))
-        XCTAssertEqual(step(from: .connected, to: .idle, started: true), .end)
+        XCTAssertEqual(step(to: .connecting, started: false), CallKitSessionStep.none)
+        XCTAssertEqual(step(to: .connected, started: false), .start(config))
+        XCTAssertEqual(step(to: .idle, started: true), .end)
         let failure = ConnectionFailure(message: "lost", authReason: nil, joinReason: nil)
-        XCTAssertEqual(step(from: .connected, to: .error(failure), started: true), .end)
+        XCTAssertEqual(step(to: .error(failure), started: true), .end)
     }
 
     func testKeepsTheSessionWhileReconnecting() {
-        XCTAssertEqual(step(from: .connected, to: .connected, started: true), CallKitSessionStep.none)
+        XCTAssertEqual(step(to: .connecting, started: true), CallKitSessionStep.none)
+        XCTAssertEqual(step(to: .connected, started: true), CallKitSessionStep.none)
     }
 
     func testDoesNothingWithoutAConfigOrWhenAlreadyStarted() {
@@ -44,13 +45,13 @@ final class CallKitTests: XCTestCase {
             callKitSessionStep(roomConnected: true, config: nil, started: false),
             CallKitSessionStep.none
         )
-        XCTAssertEqual(step(from: .connecting, to: .connected, started: true), CallKitSessionStep.none)
-        XCTAssertEqual(step(from: .connected, to: .idle, started: false), CallKitSessionStep.none)
+        XCTAssertEqual(step(to: .connected, started: true), CallKitSessionStep.none)
+        XCTAssertEqual(step(to: .idle, started: false), CallKitSessionStep.none)
     }
 
-    private func step(from previous: PeerStatus, to next: PeerStatus, started: Bool) -> CallKitSessionStep {
+    private func step(to next: PeerStatus, started: Bool) -> CallKitSessionStep {
         callKitSessionStep(
-            roomConnected: communicationModeChange(from: previous, to: next),
+            roomConnected: communicationModeChange(to: next),
             config: config,
             started: started
         )

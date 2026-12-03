@@ -23,11 +23,10 @@ final class AudioOutputTests: XCTestCase {
     }
 
     func testEntersOnConnectedAndLeavesWhenTheRoomEnds() {
-        XCTAssertEqual(communicationModeChange(from: .idle, to: .connected), true)
-        XCTAssertNil(communicationModeChange(from: .connecting, to: .idle))
-        XCTAssertNil(communicationModeChange(from: .connected, to: .connected))
-        XCTAssertEqual(communicationModeChange(from: .connected, to: .idle), false)
+        XCTAssertEqual(communicationModeChange(to: .connected), true)
+        XCTAssertNil(communicationModeChange(to: .connecting))
+        XCTAssertEqual(communicationModeChange(to: .idle), false)
         let failure = ConnectionFailure(message: "lost", authReason: nil, joinReason: nil)
-        XCTAssertEqual(communicationModeChange(from: .connected, to: .error(failure)), false)
+        XCTAssertEqual(communicationModeChange(to: .error(failure)), false)
     }
 }

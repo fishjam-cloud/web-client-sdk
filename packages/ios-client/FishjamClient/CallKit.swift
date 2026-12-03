@@ -83,7 +83,7 @@ enum CallKitSessionStep: Equatable {
 }
 
 /// What `FishjamClient.callKitConfig` does when the room changes. `roomConnected` comes from
-/// `communicationModeChange(from:to:)`: `true` on the first connected status, `false` when the room ends.
+/// `communicationModeChange(to:)`: `true` on the first connected status, `false` when the room ends.
 func callKitSessionStep(roomConnected: Bool?, config: CallKitConfig?, started: Bool) -> CallKitSessionStep {
     switch roomConnected {
     case true?:

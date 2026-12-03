@@ -74,13 +74,18 @@ public struct AudioOutputException: LocalizedError, Equatable {
     }
 }
 
-/// `true` when `next` is the first connected status, `false` when a connected
-/// room ends, and `nil` when the mode stays as it is. Reconnect keeps
-/// `.connected`, so this stays `nil` across retries.
-func communicationModeChange(from previous: PeerStatus, to next: PeerStatus) -> Bool? {
-    let wasConnected = previous == .connected
-    let nowConnected = next == .connected
-    return wasConnected == nowConnected ? nil : nowConnected
+/// `true` when the room connects, `false` when it ends, and `nil` while it is connecting.
+/// A reconnect attempt reports `.connecting` while the room stays joined, so `nil` keeps
+/// the communication mode and CallKit session as they are during retries.
+func communicationModeChange(to next: PeerStatus) -> Bool? {
+    switch next {
+    case .connected:
+        return true
+    case .connecting:
+        return nil
+    case .idle, .error:
+        return false
+    }
 }
 
 private let audioDeviceTypes: [AVAudioSession.Port: AudioDeviceType] = [
