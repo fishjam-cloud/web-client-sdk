@@ -11,7 +11,7 @@ import org.webrtc.MediaStreamTrack
 /**
  * Everything that happens to a [FishjamClient], delivered in order through [FishjamClient.events].
  *
- * This is the same set as the web and React Native `FishjamClient.on(...)` events, except for events
+ * This is the same set as the web `FishjamClient.on(...)` events, except for events
  * that the native SDKs have no source for: `socketOpen`, `socketClose`, `socketError`, components,
  * `tracksPriorityChanged`, `bandwidthEstimationChanged`, data channels, `localTrackMuted`,
  * `localTrackUnmuted`, `localTrackEncodingEnabled` and `localTrackEncodingDisabled`.
