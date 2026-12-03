@@ -229,7 +229,7 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
 
     private func applyStatus(_ event: Fishjam_Sdk_SdkEvent) {
         guard let update = peerStatusUpdate(event) else { return }
-        let roomChange = communicationModeChange(from: peerStatus, to: update.peerStatus)
+        let roomChange = communicationModeChange(to: update.peerStatus)
         applyCommunicationMode(roomChange)
         applyCallKitSession(roomChange)
         peerStatus = update.peerStatus
