@@ -49,10 +49,9 @@ public enum PeerStatus: Equatable {
     }
 }
 
-/// Mirrors the RN SDK's `useConnection().reconnectionStatus`: `.idle` most of
-/// the time, `.reconnecting` while an automatic retry is in flight, `.error`
-/// once retries are exhausted (at which point `peerStatus` also becomes
-/// `.error`).
+/// Whether automatic reconnection is running: `.idle` most of the time,
+/// `.reconnecting` while an automatic retry is in flight, `.error` once
+/// retries are exhausted (at which point `peerStatus` also becomes `.error`).
 public enum ReconnectionStatus: String {
     case idle
     case reconnecting

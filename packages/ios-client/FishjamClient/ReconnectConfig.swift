@@ -19,7 +19,7 @@ public struct ReconnectConfig: Sendable {
     /// `initialDelay + delay * (N - 1)`.
     public var delay: TimeInterval
     /// Whether to re-publish local tracks that were live right before the
-    /// disconnect, once rejoined. Matches the RN/Flutter SDKs' default.
+    /// disconnect, once rejoined.
     public var addTracksOnReconnect: Bool
     /// If the device has no network at all for this long while trying to
     /// reconnect, give up instead of waiting indefinitely.
