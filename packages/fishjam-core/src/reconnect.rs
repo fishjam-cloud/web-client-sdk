@@ -152,6 +152,12 @@ impl ReconnectManager {
         self.generation
     }
 
+    /// A reconnection is in progress: from the first loss until it rejoins
+    /// or gives up.
+    pub fn is_reconnecting(&self) -> bool {
+        self.state == ReconnectState::Reconnecting
+    }
+
     pub fn add_tracks_on_reconnect(&self) -> bool {
         self.config.add_tracks_on_reconnect
     }

@@ -628,6 +628,13 @@ impl State {
         }
     }
 
+    /// The room was joined, or a reconnection is running. The peer status
+    /// stays `Connecting` during a retry, but the session still counts as
+    /// joined for the loss and network decisions.
+    fn joined_or_reconnecting(&self) -> bool {
+        self.peer_status == PeerStatus::Connected || self.reconnect.is_reconnecting()
+    }
+
     /// Tears the current session down for a retry: closes the socket and
     /// peer connection (if any), keeps `local_tracks` pending re-publish
     /// when `add_tracks_on_reconnect` is set (otherwise clears them like a
@@ -644,6 +651,10 @@ impl State {
         if had_session {
             self.emit_room(events);
         }
+        // The endpoint is gone, so the peer is not connected. Reporting
+        // Connected here would let the apps add tracks that the server
+        // has not accepted yet.
+        self.set_status(PeerStatus::Connecting, None, events);
         if emit_started {
             self.emit_reconnection_status(ReconnectionStatus::Reconnecting, events);
         }
@@ -868,7 +879,7 @@ impl State {
         log::warn!("Socket closed with reason: {reason}");
         self.socket = None;
         self.socket_open = false;
-        let joined = self.peer_status == PeerStatus::Connected;
+        let joined = self.joined_or_reconnecting();
 
         let normalized = normalize_close_reason(reason);
         if auth_error_reason(&normalized).is_some() || join_error_reason(&normalized).is_some() {
@@ -1288,7 +1299,7 @@ impl State {
                 // retries are spent with nowhere to connect.
                 let outcome = self.reconnect.on_network_lost();
                 self.apply_reconnect_outcome(outcome, error("network lost"), events);
-                if self.peer_status == PeerStatus::Connected {
+                if self.joined_or_reconnecting() {
                     let outcome = self.reconnect.on_retryable_loss();
                     self.apply_reconnect_outcome(outcome, error("network lost"), events);
                 }
@@ -1302,7 +1313,7 @@ impl State {
                 );
             }
             NetworkChange::Changed => {
-                if self.peer_status == PeerStatus::Connected {
+                if self.joined_or_reconnecting() {
                     let outcome = self.reconnect.on_retryable_loss();
                     self.apply_reconnect_outcome(outcome, error("network changed"), events);
                 }

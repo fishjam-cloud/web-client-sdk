@@ -263,7 +263,7 @@ fn unexpected_socket_close_schedules_a_reconnect_instead_of_erroring() {
 
     h.socket.close("going away");
 
-    assert_eq!(h.client.peer_status(), PeerStatus::Connected);
+    assert_eq!(h.client.peer_status(), PeerStatus::Connecting);
     assert_eq!(
         h.events.reconnection_statuses(),
         vec![ReconnectionStatus::Reconnecting]
