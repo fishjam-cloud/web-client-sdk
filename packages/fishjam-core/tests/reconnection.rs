@@ -253,6 +253,7 @@ fn add_tracks_on_reconnect_true_keeps_and_republishes_local_tracks() {
 
     h.socket.close("going away");
     h.scheduler.fire_next();
+    let sent_before = h.socket.sent_peer_events().len();
     h.socket.open();
     h.socket.receive(authenticated(None));
     h.socket.receive_server_event(connected("local-id"));
@@ -264,6 +265,19 @@ fn add_tracks_on_reconnect_true_keeps_and_republishes_local_tracks() {
     assert!(
         local.tracks.iter().any(|track| track.track_id == track_id),
         "track survives the reconnect"
+    );
+
+    // Rejoining asks for an offer, because the kept track was never sent to the new session.
+    let renegotiates = h
+        .socket
+        .sent_peer_events()
+        .into_iter()
+        .skip(sent_before)
+        .filter(|event| matches!(event, peer::media_event::Content::RenegotiateTracks(_)))
+        .count();
+    assert_eq!(
+        renegotiates, 1,
+        "a kept track triggers one renegotiation after rejoining"
     );
 
     // And actually re-offered on the next offer, with the same track id
