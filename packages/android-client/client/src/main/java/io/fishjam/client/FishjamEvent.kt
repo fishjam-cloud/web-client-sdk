@@ -96,6 +96,9 @@ internal class FishjamEventMapper {
     private var peerStatus: PeerStatus = PeerStatus.Idle
     private var reconnecting = false
     private var retriesExhausted = false
+
+    /** The status went from connected to connecting: a reconnection retry, not a new join. */
+    private var retrying = false
     private var room = RoomState.Empty
 
     fun map(event: SdkApi.SdkEvent, media: Map<String, MediaStreamTrack>): List<FishjamEvent> {
@@ -125,16 +128,26 @@ internal class FishjamEventMapper {
         val wasActive = previous == PeerStatus.Connecting || previous == PeerStatus.Connected
         return when (status) {
             PeerStatus.Connecting -> {
+                retrying = previous == PeerStatus.Connected
                 reconnecting = false
                 retriesExhausted = false
-                listOf(FishjamEvent.ConnectionStarted)
+                // A retry is announced by ReconnectionStarted, not by ConnectionStarted.
+                if (retrying) emptyList() else listOf(FishjamEvent.ConnectionStarted)
             }
             PeerStatus.Connected -> {
                 reconnecting = false
-                listOf(FishjamEvent.Joined(room.localPeer?.id.orEmpty(), room.remotePeers))
+                // After a retry, the reconnection status reports Joined and Reconnected.
+                val rejoined = retrying
+                retrying = false
+                if (rejoined) {
+                    emptyList()
+                } else {
+                    listOf(FishjamEvent.Joined(room.localPeer?.id.orEmpty(), room.remotePeers))
+                }
             }
             is PeerStatus.Error -> {
                 reconnecting = false
+                retrying = false
                 val skipError = retriesExhausted
                 retriesExhausted = false
                 val events = mutableListOf<FishjamEvent>()
@@ -144,6 +157,7 @@ internal class FishjamEventMapper {
             }
             PeerStatus.Idle -> {
                 reconnecting = false
+                retrying = false
                 retriesExhausted = false
                 if (wasActive) listOf(FishjamEvent.Disconnected) else emptyList()
             }
