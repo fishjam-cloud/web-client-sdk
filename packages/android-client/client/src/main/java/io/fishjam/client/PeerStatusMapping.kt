@@ -50,10 +50,9 @@ sealed class PeerStatus {
 }
 
 /**
- * Mirrors the RN SDK's `useConnection().reconnectionStatus`: [Idle] most of
- * the time, [Reconnecting] while an automatic retry is in flight, [Error]
- * once retries are exhausted (at which point [PeerStatus.Error] also
- * applies).
+ * Whether automatic reconnection is running: [Idle] most of the time,
+ * [Reconnecting] while an automatic retry is in flight, [Error] once
+ * retries are exhausted (at which point [PeerStatus.Error] also applies).
  */
 enum class ReconnectionStatus {
     Idle,
