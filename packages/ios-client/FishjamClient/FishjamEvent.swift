@@ -64,6 +64,8 @@ struct FishjamEventMapper {
     private var peerStatus = PeerStatus.idle
     private var reconnecting = false
     private var retriesExhausted = false
+    /// The status went from connected to connecting: a reconnection retry, not a new join.
+    private var retrying = false
     private var room = RoomState.empty
 
     mutating func map(
@@ -96,14 +98,20 @@ struct FishjamEventMapper {
         let wasActive = previous == .connecting || previous == .connected
         switch status {
         case .connecting:
+            retrying = previous == .connected
             reconnecting = false
             retriesExhausted = false
-            return [.connectionStarted]
+            // A retry is announced by reconnectionStarted, not by connectionStarted.
+            return retrying ? [] : [.connectionStarted]
         case .connected:
             reconnecting = false
-            return [.joined(peerId: room.localPeer?.id ?? "", peers: room.remotePeers)]
+            // After a retry, the reconnection status reports joined and reconnected.
+            let rejoined = retrying
+            retrying = false
+            return rejoined ? [] : [.joined(peerId: room.localPeer?.id ?? "", peers: room.remotePeers)]
         case let .error(failure):
             reconnecting = false
+            retrying = false
             let skipError = retriesExhausted
             retriesExhausted = false
             var events: [FishjamEvent] = []
@@ -116,6 +124,7 @@ struct FishjamEventMapper {
             return events
         case .idle:
             reconnecting = false
+            retrying = false
             retriesExhausted = false
             return wasActive ? [.disconnected] : []
         }
