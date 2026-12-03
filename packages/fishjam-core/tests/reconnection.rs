@@ -295,6 +295,50 @@ fn add_tracks_on_reconnect_true_keeps_and_republishes_local_tracks() {
 }
 
 #[test]
+fn network_loss_keeps_the_old_socket_open_until_the_retry_connects() {
+    let h = harness(FISHJAM_ID);
+    h.client.network_status_changed(true, "wifi"); // baseline report
+    join_and_connect(&h, "token", "{}", "local-id"); // socket 1
+
+    // The network drops while the socket still looks alive: a retry starts.
+    h.client.network_status_changed(false, "");
+    assert!(
+        h.socket.state.lock().unwrap().closed_ids.is_empty(),
+        "the old socket stays open while the retry is pending"
+    );
+
+    // The network is back: the retry opens socket 2, and socket 1 is still open.
+    h.client.network_status_changed(true, "wifi");
+    assert_eq!(h.socket.state.lock().unwrap().connect_count, 2);
+    assert!(
+        h.socket.state.lock().unwrap().closed_ids.is_empty(),
+        "the old socket stays open until the new session connects"
+    );
+
+    h.socket.open();
+    h.socket.receive(authenticated(None));
+    h.socket.receive_server_event(connected("local-id"));
+    assert_eq!(
+        h.socket.state.lock().unwrap().closed_ids,
+        vec![1],
+        "the old socket closes once the retry is connected"
+    );
+}
+
+#[test]
+fn leaving_during_a_retry_closes_the_old_socket() {
+    let h = harness(FISHJAM_ID);
+    h.client.network_status_changed(true, "wifi"); // baseline report
+    join_and_connect(&h, "token", "{}", "local-id"); // socket 1
+    h.client.network_status_changed(false, "");
+    assert!(h.socket.state.lock().unwrap().closed_ids.is_empty());
+
+    h.client.leave_room();
+
+    assert_eq!(h.socket.state.lock().unwrap().closed_ids, vec![1]);
+}
+
+#[test]
 fn remove_track_during_reconnect_is_not_published_again() {
     let h = harness(FISHJAM_ID);
     join_and_connect(&h, "token", "{}", "local-id");

@@ -18,6 +18,8 @@ pub struct MockSocketState {
     pub listener: Option<Arc<dyn SocketListener>>,
     pub sent: Vec<Vec<u8>>,
     pub closed: bool,
+    /// Ids of every socket that was closed, in order. Id = its `connect_count`.
+    pub closed_ids: Vec<usize>,
     pub connect_count: usize,
 }
 
@@ -28,6 +30,7 @@ pub struct MockConnector {
 
 struct MockSocket {
     state: Arc<Mutex<MockSocketState>>,
+    id: usize,
 }
 
 impl SignalingSocket for MockSocket {
@@ -36,7 +39,9 @@ impl SignalingSocket for MockSocket {
     }
 
     fn close(&self) {
-        self.state.lock().unwrap().closed = true;
+        let mut state = self.state.lock().unwrap();
+        state.closed = true;
+        state.closed_ids.push(self.id);
     }
 }
 
@@ -50,6 +55,7 @@ impl SocketConnector for MockConnector {
         state.connect_count += 1;
         Box::new(MockSocket {
             state: self.state.clone(),
+            id: state.connect_count,
         })
     }
 }
