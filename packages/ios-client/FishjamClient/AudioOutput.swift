@@ -114,8 +114,8 @@ func audioDeviceId(port: AVAudioSession.Port, uid: String) -> String {
     }
 }
 
-/// Lists, reads and switches the iOS audio route. Port of the Flutter SDK's
-/// audio output manager. Route changes are delivered through [onChange].
+/// Lists, reads and switches the iOS audio route. Route changes are delivered
+/// through [onChange].
 final class AudioOutputManager {
     var onChange: ((AudioDevice?, [AudioDevice]) -> Void)?
 
