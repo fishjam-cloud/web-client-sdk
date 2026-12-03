@@ -1028,6 +1028,20 @@ impl State {
             self.emit_reconnection_status(ReconnectionStatus::Idle, events);
         }
         self.set_status(PeerStatus::Connected, None, events);
+        // Tracks kept through a retry were never sent to the server's new session.
+        // Nothing else asks for an offer, so request one now, or they stay unpublished
+        // until the app adds another track.
+        if self
+            .local_tracks
+            .iter()
+            .any(|track| !track.sent_to_connection)
+            && !self.ongoing_renegotiation
+        {
+            self.ongoing_renegotiation = true;
+            self.send_media_event(peer::media_event::Content::RenegotiateTracks(
+                peer::media_event::RenegotiateTracks {},
+            ));
+        }
     }
 
     fn on_offer_data(&mut self, offer: server::media_event::OfferData, events: &mut Vec<SdkEvent>) {
