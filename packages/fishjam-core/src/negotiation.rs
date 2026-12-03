@@ -344,7 +344,7 @@ fn initial_bandwidth(
     }
     let simulcast = metadata.r#type() == TrackType::Camera && video.mode() != VideoSendMode::Single;
     if !simulcast {
-        // Screen share follows the React Native hook: one encoding at the cap.
+        // Screen share uses one encoding at the cap.
         // The app's single-stream limit applies to the other non-simulcast video tracks.
         let requested = if metadata.r#type() == TrackType::ScreenShareVideo {
             0
