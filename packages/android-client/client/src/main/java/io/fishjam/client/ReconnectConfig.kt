@@ -4,13 +4,9 @@ import fishjam.sdk.SdkApi
 import kotlin.math.max
 
 /**
- * Configures the core's automatic reconnection (see `fishjam-core`'s
- * `reconnect.rs`). Reconnection is on by default; pass `enabled = false` to
- * turn it off.
- *
- * The defaults below match the core's own defaults (`ReconnectConfig`'s
- * `default_enabled()`); they are repeated here only so this type has a
- * constructor that doesn't require passing every field.
+ * Configures automatic reconnection after the connection to the room is lost.
+ * Reconnection is on by default; pass `enabled = false` to turn it off.
+ * Every field has a default, so you only need to set the ones you want to change.
  */
 data class ReconnectConfig(
     /** Turn automatic reconnection on or off entirely. */

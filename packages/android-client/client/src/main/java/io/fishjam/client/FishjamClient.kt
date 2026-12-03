@@ -19,6 +19,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 
+/**
+ * @param reconnect How to reconnect after the connection to the room is lost.
+ * Reconnection is on by default; pass `ReconnectConfig(enabled = false)` to turn it off.
+ */
 class FishjamClient(
     context: Context,
     fishjamId: String,
@@ -30,6 +34,8 @@ class FishjamClient(
     val peerStatus: StateFlow<PeerStatus> = _peerStatus.asStateFlow()
 
     private val _reconnectionStatus = MutableStateFlow(ReconnectionStatus.Idle)
+
+    /** Current reconnection status: idle, reconnecting, or the error that ended reconnection. */
     val reconnectionStatus: StateFlow<ReconnectionStatus> = _reconnectionStatus.asStateFlow()
 
     private val _roomState = MutableStateFlow(RoomState.Empty)
