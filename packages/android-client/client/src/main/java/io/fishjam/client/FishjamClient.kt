@@ -48,6 +48,9 @@ class FishjamClient(
     val currentCamera: StateFlow<CameraDevice?> = _currentCamera.asStateFlow()
     private var preferredCameraId: String? = null
 
+    // Set by selectCamera while the camera is off. A start that is already opening the camera switches to it.
+    private var selectedWhileOffCameraId: String? = null
+
     private val _isMicrophoneOn = MutableStateFlow(false)
     val isMicrophoneOn: StateFlow<Boolean> = _isMicrophoneOn.asStateFlow()
 
@@ -191,19 +194,21 @@ class FishjamClient(
     /**
      * Switches to [deviceId] from [cameraDevices].
      * An open camera stays the same video track, so the room and the published track stay.
+     * When the camera is off, it stays off and the next [startCamera] opens [deviceId].
      */
     suspend fun selectCamera(deviceId: String) {
         val device = requireListedCamera(cameraDevices(), deviceId)
-        if (_isCameraOn.value) {
-            if (_currentCamera.value?.deviceId == device.deviceId) return
-            val generation = captureGeneration.get()
-            session.switchCamera(generation, device.deviceId)
-            if (!isCurrentCapture(generation) || !_isCameraOn.value) return
+        if (!_isCameraOn.value) {
             preferredCameraId = device.deviceId
-            _currentCamera.value = device
+            selectedWhileOffCameraId = device.deviceId
             return
         }
-        startCamera(device.deviceId)
+        if (_currentCamera.value?.deviceId == device.deviceId) return
+        val generation = captureGeneration.get()
+        session.switchCamera(generation, device.deviceId)
+        if (!isCurrentCapture(generation) || !_isCameraOn.value) return
+        preferredCameraId = device.deviceId
+        _currentCamera.value = device
     }
 
     suspend fun startCamera() {
@@ -218,6 +223,8 @@ class FishjamClient(
         val generation = captureGeneration.get()
         val opened = session.startCamera(generation, deviceId) { cameraEpoch.get() == epoch } ?: return
         if (!isCurrentDevice(generation, epoch, camera = true)) return
+        val selected = selectedWhileOffCameraId
+        selectedWhileOffCameraId = null
         _isCameraOn.value = true
         preferredCameraId = opened.device.deviceId
         _currentCamera.value = opened.device
@@ -234,6 +241,11 @@ class FishjamClient(
                     camera = true
                 )
             }
+        if (selected != null && selected != opened.device.deviceId &&
+            cameraDevices().any { camera -> camera.deviceId == selected }
+        ) {
+            selectCamera(selected)
+        }
     }
 
     suspend fun stopCamera() {
