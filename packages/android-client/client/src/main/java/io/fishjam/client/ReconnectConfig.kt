@@ -29,7 +29,7 @@ data class ReconnectConfig(
     val delayMs: Long = 500,
     /**
      * Whether to re-publish local tracks that were live right before the
-     * disconnect, once rejoined. Matches the RN/Flutter SDKs' default.
+     * disconnect, once rejoined.
      */
     val addTracksOnReconnect: Boolean = true,
     /**
