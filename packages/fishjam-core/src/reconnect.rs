@@ -1,10 +1,7 @@
-//! Decides when to retry a lost connection. A direct port of the Flutter
-//! SDK's `ReconnectManager` (`flutter-sdk/lib/src/signaling/reconnect.dart`)
-//! and `NetworkChangeDetector`, adapted to this crate's synchronous,
-//! lock-and-collect-events style: instead of awaiting host callbacks, each
-//! method here returns a [`ReconnectOutcome`] describing what the caller
-//! (`client.rs`) should do, and the caller reports results back in later
-//! calls as events arrive (same way sockets are already handled).
+//! Decides when to retry a lost connection. Each method here returns a
+//! [`ReconnectOutcome`] describing what the caller (`client.rs`) should do,
+//! and the caller reports results back in later calls as events arrive
+//! (same way sockets are already handled).
 //!
 //! `client.rs` is the single caller. It is expected to:
 //! - Call [`ReconnectManager::note_attempt_started`] right after it opens a
@@ -23,7 +20,7 @@
 
 use std::time::Duration;
 
-/// Mirrors Dart's `ReconnectState`.
+/// Where the current reconnection is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ReconnectState {
     Idle,
@@ -73,9 +70,8 @@ impl ReconnectConfig {
         }
     }
 
-    /// Same hardcoded multiplier as Flutter's `_maxTotalAttempts`: caps how
-    /// many attempts a reconnection can spend in total, even if it keeps
-    /// getting a fresh per-network budget from network changes.
+    /// Caps how many attempts a reconnection can spend in total, even if it
+    /// keeps getting a fresh per-network budget from network changes.
     fn max_total_attempts(&self) -> u32 {
         self.max_attempts.saturating_mul(3)
     }
@@ -166,8 +162,8 @@ impl ReconnectManager {
 
     /// Call right after opening the socket for an attempt that
     /// `ScheduleAttempt`/`StartAttemptNow` asked for — this is when the
-    /// budget is actually spent, same as Dart's `_startAttempt` (scheduling
-    /// an attempt does not spend it; starting one does). `fresh_network`
+    /// budget is actually spent (scheduling an attempt does not spend it;
+    /// starting one does). `fresh_network`
     /// resets the per-network count to 1 instead of incrementing it, for
     /// the `StartAttemptNow` case (a network change resets that budget).
     pub fn note_attempt_started(&mut self, fresh_network: bool) {
@@ -183,8 +179,7 @@ impl ReconnectManager {
 
     /// A retryable loss of the current session: a socket error/close other
     /// than auth/join, an ICE/RTCPeerConnection failure, or (via the network
-    /// classifier) a dead/changed network while connected. Mirrors Dart's
-    /// `onRetryableLoss`.
+    /// classifier) a dead/changed network while connected.
     pub fn on_retryable_loss(&mut self) -> ReconnectOutcome {
         match self.state {
             ReconnectState::Failed => ReconnectOutcome::None,
@@ -214,7 +209,7 @@ impl ReconnectManager {
     /// An auth/join close: never retried. If a reconnection was in
     /// progress, it ends in `Failed` (so the caller should emit
     /// `ReconnectionStatusChanged(Error)`); otherwise nothing was in
-    /// progress to resolve. Mirrors Dart's `onTerminalClose`.
+    /// progress to resolve.
     pub fn on_terminal_close(&mut self) -> ReconnectOutcome {
         let was_reconnecting = self.state == ReconnectState::Reconnecting;
         self.generation += 1;
@@ -231,10 +226,8 @@ impl ReconnectManager {
 
     /// The room was fully joined again. Returns whether the caller should
     /// emit `ReconnectionStatusChanged(Idle)` (only if a retry was actually
-    /// in progress). Mirrors Dart's `onSessionJoined`, minus the
-    /// track-restoration step — this crate decides that up front, when the
-    /// loss is first noted (see `client.rs`), since it doesn't need to wait
-    /// on an async host call to find out.
+    /// in progress). Whether local tracks are kept is decided earlier, when
+    /// the loss is first noted (see `client.rs`).
     pub fn on_session_joined(&mut self) -> bool {
         let was_reconnecting = self.state == ReconnectState::Reconnecting;
         self.generation += 1;
@@ -248,7 +241,7 @@ impl ReconnectManager {
 
     /// Explicit `join_room`/`leave_room`: cancels everything. Returns
     /// whether the caller should emit `ReconnectionStatusChanged(Idle)`
-    /// (only if it wasn't already idle). Mirrors Dart's `reset`.
+    /// (only if it wasn't already idle).
     pub fn reset(&mut self) -> bool {
         let changed = self.state != ReconnectState::Idle;
         self.generation += 1;
@@ -265,7 +258,7 @@ impl ReconnectManager {
     /// The device has no network. While reconnecting, cancels any scheduled
     /// attempt and waits, at most `offline_timeout`, for
     /// [`Self::on_network_available`]. Outside a reconnection it is only
-    /// remembered. Mirrors Dart's `onNetworkLost`.
+    /// remembered.
     pub fn on_network_lost(&mut self) -> ReconnectOutcome {
         self.online = false;
         if self.state != ReconnectState::Reconnecting {
@@ -282,7 +275,7 @@ impl ReconnectManager {
     /// While reconnecting: starts a new attempt now (its budget is spent,
     /// and the per-network count reset to 1, when the caller reports it
     /// started via `note_attempt_started(true)`), bounded by the total
-    /// cap. Mirrors Dart's `onNetworkAvailable`.
+    /// cap.
     pub fn on_network_available(&mut self) -> ReconnectOutcome {
         self.online = true;
         if self.terminal {
@@ -320,12 +313,7 @@ impl ReconnectManager {
         }
     }
 
-    /// Checks the budget for one more attempt and, if there's room,
-    /// computes its delay — without spending it yet (see
-    /// `note_attempt_started`).
     /// The offline timer fired before the network returned: give up.
-    /// Mirrors the branch of Dart's `_startOfflineTimeout` that calls
-    /// `_failAndEndSession`.
     pub fn on_offline_timeout(&mut self) -> ReconnectOutcome {
         if self.state != ReconnectState::Reconnecting {
             return ReconnectOutcome::None;
@@ -335,6 +323,9 @@ impl ReconnectManager {
         ReconnectOutcome::GiveUp
     }
 
+    /// Checks the budget for one more attempt and, if there's room,
+    /// computes its delay — without spending it yet (see
+    /// `note_attempt_started`).
     fn decide_next_step(&mut self, first: bool) -> ReconnectOutcome {
         if !self.online {
             self.retry_scheduled = true;
@@ -360,8 +351,7 @@ impl ReconnectManager {
     }
 }
 
-/// Mirrors Dart's `NetworkChange`: how an incoming network report compares
-/// to the previous one.
+/// How an incoming network report compares to the previous one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NetworkChange {
     /// The device went offline.
@@ -372,13 +362,10 @@ pub(crate) enum NetworkChange {
     Changed,
 }
 
-/// Compares the previous network report with the incoming one, the same way
-/// Flutter's `NetworkChangeDetector._classifyNetworkChange` does — except
-/// this tracks only the OS's single current default network (an
-/// `online`/`network_id` pair) rather than every simultaneously-active
-/// interface, since that's all the core needs to tell "the path changed"
-/// apart from "a flap on the same network". `None` means nothing worth
-/// reacting to.
+/// Compares the previous network report with the incoming one. Only the OS's
+/// current default network is tracked (an `online`/`network_id` pair), which
+/// is enough to tell "the path changed" apart from "a flap on the same
+/// network". `None` means nothing worth reacting to.
 pub(crate) fn classify_network_change(
     previous_online: bool,
     previous_network_id: &str,
