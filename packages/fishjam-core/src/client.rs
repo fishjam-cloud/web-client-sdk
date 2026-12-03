@@ -1582,8 +1582,7 @@ impl State {
 
     /// Sets `paused` on a local track and tells the server. The update is sent
     /// at once when the track has been answered. Otherwise it waits for the
-    /// answer, as in React Native. A track that is not offered yet sends it
-    /// with its next offer.
+    /// answer. A track that is not offered yet sends it with its next offer.
     fn set_track_paused(&mut self, track_id: &str, paused: bool, events: &mut Vec<SdkEvent>) {
         let Some(index) = self
             .local_tracks
