@@ -24,6 +24,7 @@ private func fishjamOnEvent(
 public final class FishjamClient: ObservableObject, @unchecked Sendable {
     @Published public private(set) var peerStatus = PeerStatus.idle
     @Published public private(set) var roomState = RoomState.empty
+    /// Current reconnection status: idle, reconnecting, or the error that ended reconnection.
     @Published public private(set) var reconnectionStatus = ReconnectionStatus.idle
 
     private let handle: OpaquePointer
@@ -58,6 +59,8 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
         }
     }
 
+    /// - Parameter reconnect: How to reconnect after the connection to the room is lost.
+    ///   Reconnection is on by default; pass `ReconnectConfig(enabled: false)` to turn it off.
     public init(fishjamId: String, debug: Bool = false, reconnect: ReconnectConfig = ReconnectConfig()) {
         fishjam_install_logger(debug)
         var config = Fishjam_Sdk_ClientConfig()
