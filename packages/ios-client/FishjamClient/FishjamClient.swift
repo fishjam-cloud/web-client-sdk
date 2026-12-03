@@ -201,7 +201,7 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
     }
 
     /// Leaves the room. The camera and microphone stay on and are published again on the next join.
-    /// Screen share ends, as in React Native. Custom sources stay set and are published again on the next join.
+    /// Screen share ends. Custom sources stay set and are published again on the next join.
     public func leaveRoom() {
         DispatchQueue.main.async {
             let continuation = self.joinContinuation
