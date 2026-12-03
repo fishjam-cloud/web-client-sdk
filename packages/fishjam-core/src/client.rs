@@ -73,6 +73,11 @@ struct State {
     config: ClientConfig,
     peer_status: PeerStatus,
     socket: Option<Box<dyn SignalingSocket>>,
+    /// The socket of the session that a retry replaced. It stays open until the
+    /// new session connects, so other peers do not see this peer leave and join
+    /// again. Closed on `Connected`, on `disconnect`, on `end_session`, and on drop.
+    /// Its callbacks are ignored because their generation is stale.
+    previous_socket: Option<Box<dyn SignalingSocket>>,
     socket_open: bool,
     /// Incremented for every socket, so callbacks from an old socket are ignored.
     generation: u64,
@@ -151,6 +156,7 @@ impl FishjamClient {
                     config,
                     peer_status: PeerStatus::Idle,
                     socket: None,
+                    previous_socket: None,
                     socket_open: false,
                     generation: 0,
                     peer_token: String::new(),
@@ -343,6 +349,7 @@ impl Drop for FishjamClient {
             if let Some(socket) = state.socket.take() {
                 socket.close();
             }
+            state.close_previous_socket();
             state.socket_open = false;
             state.generation += 1;
         });
@@ -548,6 +555,7 @@ impl State {
         if let Some(socket) = self.socket.take() {
             socket.close();
         }
+        self.close_previous_socket();
         self.socket_open = false;
         self.generation += 1;
         self.reset_reconnection(events);
@@ -635,14 +643,22 @@ impl State {
         self.peer_status == PeerStatus::Connected || self.reconnect.is_reconnecting()
     }
 
+    fn close_previous_socket(&mut self) {
+        if let Some(socket) = self.previous_socket.take() {
+            socket.close();
+        }
+    }
+
     /// Tears the current session down for a retry: closes the socket and
     /// peer connection (if any), keeps `local_tracks` pending re-publish
     /// when `add_tracks_on_reconnect` is set (otherwise clears them like a
     /// normal disconnect), and emits `ReconnectionStatusChanged(Reconnecting)`
     /// the first time this reconnection enters that state.
     fn teardown_for_retry(&mut self, emit_started: bool, events: &mut Vec<SdkEvent>) {
+        // Keep a live socket open until the retry connects (see `previous_socket`).
         if let Some(socket) = self.socket.take() {
-            socket.close();
+            self.close_previous_socket();
+            self.previous_socket = Some(socket);
         }
         self.socket_open = false;
         let had_session = self.local_endpoint_id.is_some() || self.peer_connection_open;
@@ -668,6 +684,7 @@ impl State {
         if let Some(socket) = self.socket.take() {
             socket.close();
         }
+        self.close_previous_socket();
         self.socket_open = false;
         let had_session = self.local_endpoint_id.is_some() || self.peer_connection_open;
         self.reset_media(false, events);
@@ -977,6 +994,7 @@ impl State {
         events: &mut Vec<SdkEvent>,
     ) {
         let endpoint_id = connected.endpoint_id.clone();
+        self.close_previous_socket();
         self.local_endpoint_id = Some(endpoint_id.clone());
         self.ice_servers = connected
             .ice_servers
