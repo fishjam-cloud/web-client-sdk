@@ -1261,8 +1261,8 @@ impl State {
     }
 
     /// Reported by the native layer when the OS's default network path
-    /// changes. Classifies it against the previous report the same way
-    /// Flutter's `NetworkChangeDetector` does, then reacts: while connected,
+    /// changes. Classifies it against the previous report (see
+    /// `classify_network_change`), then reacts: while connected,
     /// losing or changing the network proactively starts a reconnect
     /// instead of waiting for the socket to notice; while reconnecting, it
     /// drives the offline wait / per-network attempt budget.
