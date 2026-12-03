@@ -53,8 +53,8 @@ fn unexpected_loss_schedules_first_attempt_and_emits_reconnecting() {
 
     assert_eq!(
         h.client.peer_status(),
-        PeerStatus::Connected,
-        "stays connected while quietly retrying"
+        PeerStatus::Connecting,
+        "not connected while retrying, since the endpoint is gone"
     );
     assert_eq!(
         h.events.reconnection_statuses(),
@@ -63,6 +63,22 @@ fn unexpected_loss_schedules_first_attempt_and_emits_reconnecting() {
     assert_eq!(
         h.scheduler.pending_delays(),
         vec![Duration::from_millis(500)]
+    );
+}
+
+#[test]
+fn adding_a_track_while_retrying_is_refused_instead_of_published() {
+    let h = harness(FISHJAM_ID);
+    join_and_connect(&h, "token", "{}", "local-id");
+
+    h.socket.close("going away");
+
+    assert_eq!(h.client.peer_status(), PeerStatus::Connecting);
+    assert!(
+        h.client
+            .add_track(TrackKind::Video, camera_metadata())
+            .is_err(),
+        "the endpoint is gone until the rejoin is accepted"
     );
 }
 
@@ -99,7 +115,7 @@ fn exhausting_max_attempts_on_one_network_gives_up() {
 
     h.socket.close("going away"); // loss #1: schedules attempt 1
     for _ in 0..3 {
-        assert_eq!(h.client.peer_status(), PeerStatus::Connected);
+        assert_eq!(h.client.peer_status(), PeerStatus::Connecting);
         h.scheduler.fire_next();
         h.socket.close("going away"); // this attempt fails too
     }
@@ -362,7 +378,7 @@ fn offline_timeout_gives_up_if_network_never_returns() {
 
     assert_eq!(
         h.client.peer_status(),
-        PeerStatus::Connected,
+        PeerStatus::Connecting,
         "still quietly waiting"
     );
 
@@ -422,7 +438,7 @@ fn network_change_resets_the_per_network_attempt_budget() {
     h.socket.close("going away");
     assert_eq!(
         h.client.peer_status(),
-        PeerStatus::Connected,
+        PeerStatus::Connecting,
         "not given up yet"
     );
     assert_eq!(
