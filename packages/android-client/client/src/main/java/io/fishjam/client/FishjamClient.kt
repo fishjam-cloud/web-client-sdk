@@ -132,6 +132,10 @@ class FishjamClient(
         roomEventListeners.remove(listener)
     }
 
+    /**
+     * Connects with [peerToken]. Returns when the server accepts the peer.
+     * [peerMetadata] is metadata available to the other peers.
+     */
     suspend fun joinRoom(peerToken: String, peerMetadata: JsonObject = JsonObject(emptyMap())) {
         val waiter = CompletableDeferred<Unit>()
         synchronized(joinLock) { joinResult = waiter }
@@ -158,6 +162,7 @@ class FishjamClient(
         }
     }
 
+    /** Replaces this peer's metadata. Other peers get a peer update when it changed. */
     fun updatePeerMetadata(peerMetadata: JsonObject) {
         send(
             SdkApi.SdkRequest

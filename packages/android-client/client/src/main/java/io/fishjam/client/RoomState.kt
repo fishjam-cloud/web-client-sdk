@@ -21,13 +21,17 @@ data class Track(
     val audioTrack: AudioTrack?
 )
 
+/** Peer metadata from the app, and server metadata attached to the same peer. */
 data class Metadata(
+    /** Set by the peer while connecting to a room. */
     val peer: JsonElement? = null,
+    /** Set by the server while creating the peer. */
     val server: JsonElement? = null
 )
 
 data class PeerWithTracks(
     val id: String,
+    /** [Metadata.peer] set by the peer, and [Metadata.server] set by the server. */
     val metadata: Metadata?,
     val tracks: List<Track>,
     val cameraTrack: Track?,
