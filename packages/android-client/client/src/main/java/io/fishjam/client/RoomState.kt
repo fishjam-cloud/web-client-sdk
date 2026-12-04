@@ -19,7 +19,9 @@ data class Track(
     val metadata: TrackMetadata?,
     val videoTrack: VideoTrack?,
     val audioTrack: AudioTrack?,
+    /** Layers this track may send or receive. [SimulcastConfig.Disabled] when the track is not simulcast. */
     val simulcastConfig: SimulcastConfig = SimulcastConfig.Disabled,
+    /** The simulcast layer currently received. Null until the server reports one, and for a track that is not simulcast. */
     val encoding: Variant? = null
 )
 
