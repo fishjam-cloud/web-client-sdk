@@ -49,3 +49,26 @@ func peerDisplayName(_ peer: PeerWithTracks) -> String {
     }
     return peer.id
 }
+
+func inboundVideoBytesReceived(_ stats: [RtcStats]) -> Double? {
+    stats.first { stat in
+        stat.type == "inbound-rtp" &&
+            statMemberText(stat, "kind") == "video" &&
+            statMemberNumber(stat, "bytesReceived") != nil
+    }.flatMap { statMemberNumber($0, "bytesReceived") }
+}
+
+func receivedKilobitsPerSecond(previousBytes: Double, bytes: Double, elapsedSeconds: Double) -> Int64? {
+    guard elapsedSeconds > 0, bytes >= previousBytes else { return nil }
+    return Int64((bytes - previousBytes) * 8 / elapsedSeconds / 1024)
+}
+
+private func statMemberNumber(_ stat: RtcStats, _ key: String) -> Double? {
+    if case let .number(value) = stat.members[key] { return value }
+    return nil
+}
+
+private func statMemberText(_ stat: RtcStats, _ key: String) -> String? {
+    if case let .text(value) = stat.members[key] { return value }
+    return nil
+}
