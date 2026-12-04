@@ -295,7 +295,7 @@ extension JoinView {
                         .frame(height: 200)
                         .background(Color.black)
                         .pictureInPictureSource(pip)
-                        .accessibilityIdentifier("local-video")
+                        .videoTileAccessibility(label: "Local video", identifier: "local-video")
                 }
                 if let camera = local?.cameraTrack, !camera.trackId.isEmpty {
                     cameraLimits(trackId: camera.trackId)
@@ -340,7 +340,7 @@ extension JoinView {
                             .frame(maxWidth: .infinity)
                             .frame(height: 200)
                             .background(Color.black)
-                            .accessibilityIdentifier("remote-video")
+                            .videoTileAccessibility(label: "Remote video", identifier: "remote-video")
                     }
                     HStack(spacing: 4) {
                         Text("Received variant:")
