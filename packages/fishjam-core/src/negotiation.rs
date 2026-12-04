@@ -2,9 +2,15 @@ use std::collections::HashMap;
 
 use crate::fishjam::media_events::{peer, server, Variant as MediaVariant};
 use crate::sdk::{
-    BandwidthLimits, NegotiationStatus, PeerState, RoomState, SendEncoding, SimulcastConfig,
-    TrackKind, TrackMetadata, TrackState, TrackType, Variant, VideoConfig, VideoSendMode,
+    BandwidthErrorReason, BandwidthLimits, NegotiationStatus, PeerState, RoomState, SendEncoding,
+    SimulcastConfig, TrackKind, TrackMetadata, TrackState, TrackType, Variant, VideoConfig,
+    VideoSendMode,
 };
+
+pub(crate) struct BandwidthError {
+    pub reason: BandwidthErrorReason,
+    pub message: String,
+}
 
 const KBPS: u32 = 1024;
 const SINGLE_STREAM_CAP_KBPS: u32 = 1500;
@@ -119,11 +125,13 @@ pub(crate) fn apply_track_bandwidth(
     track: &mut LocalTrack,
     single_kbps: Option<u32>,
     layers: &[(i32, u32)],
-) -> Result<(), String> {
+) -> Result<(), BandwidthError> {
     let kind = TrackKind::try_from(track.kind).unwrap_or(TrackKind::Unspecified);
     if kind != TrackKind::Video {
         if !layers.is_empty() {
-            return Err("An audio track expects a single bandwidth limit".to_owned());
+            return Err(single_limit(
+                "An audio track expects a single bandwidth limit",
+            ));
         }
         track.bandwidth = TrackBandwidth::Single(single_kbps.unwrap_or(0));
         return Ok(());
@@ -141,7 +149,9 @@ pub(crate) fn apply_track_bandwidth(
         return Ok(());
     }
     if !layers.is_empty() {
-        return Err("A non-simulcast track expects a single bandwidth limit".to_owned());
+        return Err(single_limit(
+            "A non-simulcast track expects a single bandwidth limit",
+        ));
     }
     track.bandwidth = TrackBandwidth::Single(resolve_against_cap(
         single_kbps.unwrap_or(0),
@@ -156,17 +166,17 @@ pub(crate) fn apply_encoding_bandwidth(
     track: &mut LocalTrack,
     variant: i32,
     kbps: u32,
-) -> Result<(), String> {
+) -> Result<(), BandwidthError> {
     let variant = Variant::try_from(variant).unwrap_or(Variant::Unspecified);
     let name = variant_name(variant);
     let Some(cap) = layer_cap(variant) else {
-        return Err(format!("{name} is not a simulcast variant"));
+        return Err(not_a_variant(name));
     };
     if !track.simulcast {
-        return Err(format!("{name} is not a simulcast variant"));
+        return Err(not_a_variant(name));
     }
     let TrackBandwidth::Layers { low, medium, high } = &mut track.bandwidth else {
-        return Err(format!("{name} is not a simulcast variant"));
+        return Err(not_a_variant(name));
     };
     let resolved = resolve_against_cap(kbps, cap, name);
     match variant {
@@ -176,6 +186,20 @@ pub(crate) fn apply_encoding_bandwidth(
         Variant::Unspecified => unreachable!("layer_cap rejected unspecified"),
     }
     Ok(())
+}
+
+fn single_limit(message: &'static str) -> BandwidthError {
+    BandwidthError {
+        reason: BandwidthErrorReason::SingleLimitExpected,
+        message: message.to_owned(),
+    }
+}
+
+fn not_a_variant(name: &str) -> BandwidthError {
+    BandwidthError {
+        reason: BandwidthErrorReason::NotASimulcastVariant,
+        message: format!("{name} is not a simulcast variant"),
+    }
 }
 
 pub(crate) fn set_variant_enabled(config: &mut SimulcastConfig, variant: i32, enabled: bool) {
@@ -591,5 +615,54 @@ fn track_type_name(track_type: TrackType) -> &'static str {
         TrackType::CustomVideo => "customVideo",
         TrackType::CustomAudio => "customAudio",
         TrackType::Unspecified => "",
+    }
+}
+
+#[cfg(test)]
+mod bandwidth_error_tests {
+    use super::*;
+
+    fn audio_track() -> LocalTrack {
+        LocalTrack {
+            id: "mic".to_owned(),
+            kind: TrackKind::Audio as i32,
+            metadata: TrackMetadata::default(),
+            negotiation: 0,
+            sent_to_connection: false,
+            simulcast: false,
+            active_variants: Vec::new(),
+            bandwidth: TrackBandwidth::Single(0),
+        }
+    }
+
+    #[test]
+    fn a_layer_list_on_audio_asks_for_one_limit() {
+        let mut track = audio_track();
+        let error =
+            apply_track_bandwidth(&mut track, None, &[(Variant::Low as i32, 10)]).unwrap_err();
+        assert_eq!(error.reason, BandwidthErrorReason::SingleLimitExpected);
+        assert_eq!(
+            error.message,
+            "An audio track expects a single bandwidth limit"
+        );
+    }
+
+    #[test]
+    fn an_unknown_layer_is_not_a_simulcast_variant() {
+        let mut track = audio_track();
+        track.kind = TrackKind::Video as i32;
+        track.simulcast = true;
+        track.bandwidth = TrackBandwidth::Layers {
+            low: 1,
+            medium: 1,
+            high: 1,
+        };
+        let error =
+            apply_encoding_bandwidth(&mut track, Variant::Unspecified as i32, 10).unwrap_err();
+        assert_eq!(error.reason, BandwidthErrorReason::NotASimulcastVariant);
+        assert_eq!(
+            error.message,
+            "VARIANT_UNSPECIFIED is not a simulcast variant"
+        );
     }
 }
