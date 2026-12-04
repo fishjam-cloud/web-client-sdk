@@ -120,7 +120,6 @@ final class AudioOutputManager {
     var onChange: ((AudioDevice?, [AudioDevice]) -> Void)?
 
     private var routeObserver: NSObjectProtocol?
-    private var releaseGeneration = 0
 
     deinit {
         stopObserving()
@@ -182,53 +181,6 @@ final class AudioOutputManager {
         }
     }
 
-    /// Drops a release scheduled by [exitCommunicationMode]. The media session
-    /// activates call audio; this method does not.
-    func enterCommunicationMode() {
-        releaseGeneration += 1
-    }
-
-    /// Deactivates the call session and tells other apps they can resume.
-    /// Retried while capture is still running.
-    func exitCommunicationMode() {
-        releaseGeneration += 1
-        releaseOtherApps(generation: releaseGeneration, attempt: 0)
-    }
-
-    /// `setActive(false)` without `notifyOthersOnDeactivation` leaves a paused
-    /// app paused. When this session is no longer silencing other apps, activate
-    /// it once so the resume signal is attached to a real transition back to inactive.
-    private func releaseOtherApps(generation: Int, attempt: Int) {
-        guard generation == releaseGeneration else { return }
-        let session = AVAudioSession.sharedInstance()
-        guard Self.isCallCategory(session.category) else { return }
-
-        if !session.secondaryAudioShouldBeSilencedHint {
-            do {
-                try session.setActive(true)
-            } catch {
-                NSLog("FishjamClient: audio session not activated for release: %@", error.localizedDescription)
-                scheduleReleaseRetry(generation: generation, attempt: attempt)
-                return
-            }
-        }
-
-        do {
-            try session.setActive(false, options: .notifyOthersOnDeactivation)
-        } catch {
-            NSLog("FishjamClient: audio session not released: %@", error.localizedDescription)
-            scheduleReleaseRetry(generation: generation, attempt: attempt)
-        }
-    }
-
-    private func scheduleReleaseRetry(generation: Int, attempt: Int) {
-        guard attempt < Self.releaseRetryDelays.count else { return }
-        let delay = Self.releaseRetryDelays[attempt]
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-            self?.releaseOtherApps(generation: generation, attempt: attempt + 1)
-        }
-    }
-
     private func publish() {
         onChange?(currentDevice(), availableDevices())
     }
@@ -257,12 +209,6 @@ final class AudioOutputManager {
             id: audioDeviceId(port: port.portType, uid: port.uid)
         )
     }
-
-    private static func isCallCategory(_ category: AVAudioSession.Category) -> Bool {
-        category == .playAndRecord || category == .record || category == .multiRoute
-    }
-
-    private static let releaseRetryDelays: [TimeInterval] = [0.2, 0.6, 1.2]
 
     private static let builtInSpeaker = AudioDevice(
         type: .speaker,

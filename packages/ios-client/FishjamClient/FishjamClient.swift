@@ -117,10 +117,7 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
     deinit {
         closed = true
         audioOutput.stopObserving()
-        if inCommunicationMode {
-            inCommunicationMode = false
-            audioOutput.exitCommunicationMode()
-        }
+        inCommunicationMode = false
         networkMonitor.stop()
         session.close()
         fishjam_client_free(handle)
@@ -259,10 +256,10 @@ extension FishjamClient {
     fileprivate func applyCommunicationMode(_ enabled: Bool?) {
         guard let enabled, inCommunicationMode != enabled else { return }
         inCommunicationMode = enabled
-        if enabled {
-            audioOutput.enterCommunicationMode()
-        } else {
-            audioOutput.exitCommunicationMode()
+        // RTCAudioSession.setActive(false) notifies other apps. Turning AVAudioSession
+        // off directly leaves RTCAudioSession.isActive true, so the next join skips activation.
+        if !enabled {
+            session.enqueue { self.session.disableAudio() }
         }
     }
 
