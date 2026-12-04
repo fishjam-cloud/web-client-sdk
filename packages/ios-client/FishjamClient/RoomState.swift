@@ -15,7 +15,9 @@ public struct Track {
     public var metadata: TrackMetadata?
     public var videoTrack: VideoTrack?
     public var audioTrack: AudioTrack?
+    /// Layers this track may send or receive. `.disabled` when the track is not simulcast.
     public var simulcastConfig = SimulcastConfig.disabled
+    /// The simulcast layer currently received. Nil until the server reports one, and for a track that is not simulcast.
     public var encoding: Variant?
 }
 
