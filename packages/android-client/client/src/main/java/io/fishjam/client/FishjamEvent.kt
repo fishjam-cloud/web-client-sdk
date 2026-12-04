@@ -8,14 +8,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.serialization.json.JsonObject
 import org.webrtc.MediaStreamTrack
 
-/**
- * Everything that happens to a [FishjamClient], delivered in order through [FishjamClient.events].
- *
- * This is the same set as the web `FishjamClient.on(...)` events, except for events
- * that the native SDKs have no source for: `socketOpen`, `socketClose`, `socketError`, components,
- * `tracksPriorityChanged`, `bandwidthEstimationChanged`, data channels, `localTrackMuted`,
- * `localTrackUnmuted`, `localTrackEncodingEnabled` and `localTrackEncodingDisabled`.
- */
+/** Everything that happens to a [FishjamClient], delivered in order through [FishjamClient.events]. */
 sealed class FishjamEvent {
     // Connection and auth
 
@@ -52,18 +45,28 @@ sealed class FishjamEvent {
 
     // Remote peers and tracks
 
+    /** A remote peer joined. Its tracks are listed, but their media is not ready yet. */
     data class PeerJoined(val peer: PeerWithTracks) : FishjamEvent()
 
+    /**
+     * A remote peer left.
+     * Also sent for every remote peer after [ReconnectionStarted], and after `leaveRoom()`.
+     */
     data class PeerLeft(val peer: PeerWithTracks) : FishjamEvent()
 
+    /** A remote peer's metadata or tracks changed. */
     data class PeerUpdated(val peer: PeerWithTracks) : FishjamEvent()
 
+    /** A remote track was added. Its media is not ready to show yet. */
     data class TrackAdded(val peerId: String, val track: Track) : FishjamEvent()
 
+    /** A remote track's media can be shown. */
     data class TrackReady(val peerId: String, val track: Track) : FishjamEvent()
 
+    /** A remote track was removed. */
     data class TrackRemoved(val peerId: String, val track: Track) : FishjamEvent()
 
+    /** A remote track's metadata changed. */
     data class TrackUpdated(val peerId: String, val track: Track) : FishjamEvent()
 
     // Local peer and tracks
@@ -129,7 +132,6 @@ internal class FishjamEventMapper {
         return when (status) {
             PeerStatus.Connecting -> {
                 retrying = previous == PeerStatus.Connected
-                reconnecting = false
                 retriesExhausted = false
                 // A retry is announced by ReconnectionStarted, not by ConnectionStarted.
                 if (retrying) emptyList() else listOf(FishjamEvent.ConnectionStarted)
