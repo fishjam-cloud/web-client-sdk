@@ -80,11 +80,9 @@ fn a_retry_announces_reconnecting_before_the_cleared_room() {
         .take()
         .into_iter()
         .map(|event| match event {
-            SdkEvent::ReconnectionStatusChanged { status }
-                if status == ReconnectionStatus::Reconnecting =>
-            {
-                "reconnecting"
-            }
+            SdkEvent::ReconnectionStatusChanged {
+                status: ReconnectionStatus::Reconnecting,
+            } => "reconnecting",
             SdkEvent::RoomStateChanged { .. } => "room",
             _ => "other",
         })
