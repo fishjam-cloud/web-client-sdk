@@ -83,7 +83,7 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
         debug: Bool = false,
         reconnect: ReconnectConfig = ReconnectConfig(),
         bandwidthLimits: BandwidthLimits = BandwidthLimits(),
-        videoConfig: VideoConfig = VideoConfig()
+        videoConfig: VideoConfig = .simulcast(sentQualities: [.low, .medium, .high])
     ) {
         fishjam_install_logger(debug)
         var config = Fishjam_Sdk_ClientConfig()
