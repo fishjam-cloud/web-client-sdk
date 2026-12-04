@@ -1,5 +1,23 @@
 import Foundation
 
+/// Why `setTrackBandwidth` or `setEncodingBandwidth` failed.
+public enum BandwidthErrorReason: Equatable {
+    case trackNotFound
+    case singleLimitExpected
+    case notASimulcastVariant
+}
+
+/// A bandwidth limit was rejected. `reason` says which check failed.
+public struct BandwidthException: Error, Equatable {
+    public var reason: BandwidthErrorReason
+    public var message: String
+
+    public init(reason: BandwidthErrorReason, message: String) {
+        self.reason = reason
+        self.message = message
+    }
+}
+
 /// One simulcast layer. Low is the smallest picture, high is the full picture.
 public enum Variant {
     case low

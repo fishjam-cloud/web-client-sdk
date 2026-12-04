@@ -276,7 +276,7 @@ extension JoinView {
                             Button(variantLetter(variant)) {
                                 notice = ""
                                 do {
-                                    try client.setReceivedQuality(trackId: camera.trackId, variant: variant)
+                                    client.setReceivedQuality(trackId: camera.trackId, variant: variant)
                                 } catch {
                                     notice = error.localizedDescription
                                 }
