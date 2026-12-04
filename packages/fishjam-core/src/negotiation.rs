@@ -634,6 +634,7 @@ mod bandwidth_error_tests {
             metadata: TrackMetadata::default(),
             negotiation: NegotiationStatus::Awaiting,
             sent_to_connection: false,
+            pending_metadata_update: false,
             simulcast: false,
             active_variants: Vec::new(),
             bandwidth: TrackBandwidth::Single(0),
