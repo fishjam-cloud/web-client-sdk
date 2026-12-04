@@ -137,9 +137,8 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
         onMain { self.roomEventHandlers.removeValue(forKey: id) }
     }
 
-    public func joinRoom(peerToken: String, peerMetadata: [String: Any] = [:]) async throws {
-        let metadata = try JSONSerialization.data(withJSONObject: peerMetadata)
-        let metadataJSON = String(data: metadata, encoding: .utf8) ?? "{}"
+    public func joinRoom(peerToken: String, peerMetadata: [String: JSONValue] = [:]) async throws {
+        let metadataJSON = try jsonObjectText(peerMetadata)
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.main.async {
                 self.joinContinuation = continuation
@@ -251,9 +250,8 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
 }
 
 extension FishjamClient {
-    public func updatePeerMetadata(_ peerMetadata: [String: Any]) throws {
-        let data = try JSONSerialization.data(withJSONObject: peerMetadata)
-        let metadataJSON = String(data: data, encoding: .utf8) ?? "{}"
+    public func updatePeerMetadata(_ peerMetadata: [String: JSONValue]) throws {
+        let metadataJSON = try jsonObjectText(peerMetadata)
         let (code, response) = call(.updatePeerMetadata(Fishjam_Sdk_UpdatePeerMetadata.with {
             $0.peerMetadataJson = metadataJSON
         }))

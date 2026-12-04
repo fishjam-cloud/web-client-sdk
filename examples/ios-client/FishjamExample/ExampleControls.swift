@@ -47,7 +47,7 @@ extension JoinView {
                 do {
                     try await client.joinRoom(
                         peerToken: peerToken,
-                        peerMetadata: ["name": peerName]
+                        peerMetadata: ["name": .string(peerName)]
                     )
                 } catch is CancellationError {
                     return
@@ -214,7 +214,7 @@ extension JoinView {
         ) {
             notice = ""
             do {
-                try client.updatePeerMetadata(["name": peerName])
+                try client.updatePeerMetadata(["name": .string(peerName)])
             } catch {
                 notice = error.localizedDescription
             }

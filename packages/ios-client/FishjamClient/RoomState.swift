@@ -18,8 +18,8 @@ public struct Track {
 }
 
 public struct Metadata {
-    public var peer: Any?
-    public var server: Any?
+    public var peer: JSONValue?
+    public var server: JSONValue?
 }
 
 public struct PeerWithTracks {
@@ -248,10 +248,10 @@ private func peerMetadata(_ json: String) -> Metadata? {
     guard !json.isEmpty, let data = json.data(using: .utf8) else {
         return nil
     }
-    guard let value = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else {
+    guard let value = try? JSONDecoder().decode(JSONValue.self, from: data) else {
         return nil
     }
-    if let object = value as? [String: Any], object.keys.allSatisfy({ $0 == "peer" || $0 == "server" }) {
+    if case .object(let object) = value, object.keys.allSatisfy({ $0 == "peer" || $0 == "server" }) {
         return Metadata(peer: object["peer"], server: object["server"])
     }
     return Metadata(peer: value)
