@@ -20,6 +20,14 @@ extension JoinView {
         }
     }
 
+    var customSourceButtons: [AnyView] {
+        [
+            AnyView(videoFileButton),
+            AnyView(clockButton),
+            AnyView(customAudioButton)
+        ]
+    }
+
     @ViewBuilder
     func customRemoteVideos(_ peer: PeerWithTracks) -> some View {
         ForEach(Array(peer.customVideoTracks.enumerated()), id: \.element.trackId) { index, track in
@@ -31,6 +39,7 @@ extension JoinView {
                     .accessibilityIdentifier("remote-custom-\(index)")
             }
         }
+        remoteAudioLevels(peer)
     }
 
     var videoFileButton: some View {
