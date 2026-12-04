@@ -137,6 +137,9 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
         onMain { self.roomEventHandlers.removeValue(forKey: id) }
     }
 
+    /// Connects with `peerToken`. Returns when the server accepts the peer.
+    /// Throws when auth or join fails, or the socket closes first.
+    /// `peerMetadata` is metadata available to the other peers.
     public func joinRoom(peerToken: String, peerMetadata: [String: JSONValue] = [:]) async throws {
         let metadataJSON = try jsonObjectText(peerMetadata)
         try await withCheckedThrowingContinuation { continuation in
@@ -250,6 +253,7 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
 }
 
 extension FishjamClient {
+    /// Replaces this peer's metadata. Other peers get a peer update when it changed.
     public func updatePeerMetadata(_ peerMetadata: [String: JSONValue]) throws {
         let metadataJSON = try jsonObjectText(peerMetadata)
         let (code, response) = call(.updatePeerMetadata(Fishjam_Sdk_UpdatePeerMetadata.with {
