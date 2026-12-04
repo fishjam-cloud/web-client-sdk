@@ -3,10 +3,15 @@ import AVKit
 import UIKit
 import WebRTC
 
+/// One audio output device. `id` identifies it in the route list.
 public struct AudioDevice: Equatable {
+    /// Normalized device category.
     public let type: AudioDeviceType
+    /// Platform-specific device type string, such as an `AVAudioSession` port type.
     public let nativeType: String
+    /// Human-readable device name.
     public let name: String
+    /// Unique device identifier.
     public let id: String
 
     public init(type: AudioDeviceType, nativeType: String, name: String, id: String) {
@@ -17,6 +22,7 @@ public struct AudioDevice: Equatable {
     }
 }
 
+/// Normalized audio device categories. The same names are used on Android.
 public enum AudioDeviceType: String, Equatable {
     case earpiece
     case speaker
@@ -31,20 +37,34 @@ public enum AudioDeviceType: String, Equatable {
     case unknown
 }
 
+/// Which built-in route `overrideAudioOutput` forces.
 public enum AudioOutputOverride {
+    /// The built-in speaker.
     case speaker
+    /// The earpiece, which is the default route.
     case none
 }
 
+/// Why an audio-output call failed.
+///
+/// `overrideAudioOutput` throws `override`. The other cases match Android's
+/// `selectAudioOutput` and are not thrown on iOS. `superseded` means a newer
+/// call replaced the one in progress, and callers can ignore it. Android waits
+/// 3000 ms before throwing `timeout`.
 public enum AudioOutputErrorCode: String, Equatable {
+    /// Invalid device id, the device is unavailable, or the platform call failed.
     case select
+    /// A newer selection started before this one finished.
     case superseded
+    /// The system did not confirm the route within 3000 ms.
     case timeout
+    /// Observing stopped before the route change finished.
     case cancelled
-    case invalid
+    /// `overrideAudioOutput` could not change the route.
     case `override`
 }
 
+/// Failure from an audio-output call. `code` says which case happened.
 public struct AudioOutputException: LocalizedError, Equatable {
     public let code: AudioOutputErrorCode
     public let message: String
