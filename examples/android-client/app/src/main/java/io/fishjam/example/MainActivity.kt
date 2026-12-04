@@ -230,9 +230,9 @@ fun JoinScreen() {
                     highKbps = 1500
                 ),
                 videoConfig =
-                    VideoConfig.Simulcast(
-                        sentQualities = listOf(Variant.Low, Variant.Medium, Variant.High)
-                    )
+                VideoConfig.Simulcast(
+                    sentQualities = listOf(Variant.Low, Variant.Medium, Variant.High)
+                )
             )
         }
     DisposableEffect(client) {
