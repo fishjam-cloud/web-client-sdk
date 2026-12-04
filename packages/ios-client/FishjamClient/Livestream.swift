@@ -1,4 +1,3 @@
-import AVFoundation
 import Combine
 import Foundation
 import WebRTC
@@ -28,7 +27,7 @@ private let firstTrackTimeout: TimeInterval = 10
 /// `videoTrack` with `VideoView`. Audio plays on its own. If the connection drops after it was established, the viewer
 /// disconnects. Call `disconnect()` when the screen goes away.
 ///
-/// On a device the viewer uses the same call audio session as a room, with the speaker on. WebRTC's audio unit
+/// On a device the viewer uses the same call audio session as a room. WebRTC's audio unit
 /// does not play through a media-only session.
 @MainActor
 public final class LivestreamViewer: ObservableObject {
@@ -120,12 +119,6 @@ public final class LivestreamViewer: ObservableObject {
         }
         target.connection = connection
         enablePlaybackAudio()
-        target.onAudioTrack = { [weak self] target in
-            Task { @MainActor in
-                guard let self, self.session === target, !target.isStopped else { return }
-                self.enablePlaybackAudio()
-            }
-        }
         target.onVideoTrack = { [weak self] target, track in
             Task { @MainActor in
                 guard let self, self.session === target, !target.isStopped else { return }
@@ -214,41 +207,11 @@ public final class LivestreamViewer: ObservableObject {
     }
 
     private func enablePlaybackAudio() {
-        #if targetEnvironment(simulator)
-        // The simulator voice-processing audio unit aborts inside AudioUnitInitialize.
-        #else
-        let audioSession = RTCAudioSession.sharedInstance()
-        audioSession.useManualAudio = true
-        audioSession.lockForConfiguration()
-        do {
-            try audioSession.setCategory(
-                AVAudioSession.Category.playAndRecord,
-                mode: .voiceChat,
-                options: [.defaultToSpeaker, .allowBluetoothHFP]
-            )
-            try audioSession.setActive(true)
-        } catch {
-            NSLog("Fishjam livestream audio session failed: %@", error.localizedDescription)
-        }
-        audioSession.unlockForConfiguration()
-        audioSession.isAudioEnabled = true
-        #endif
+        PlaybackAudioSession.shared.add(.livestream)
     }
 
     private func disablePlaybackAudio() {
-        #if targetEnvironment(simulator)
-        #else
-        guard session == nil else { return }
-        let audioSession = RTCAudioSession.sharedInstance()
-        audioSession.lockForConfiguration()
-        audioSession.isAudioEnabled = false
-        do {
-            try audioSession.setActive(false)
-        } catch {
-            log("audio session failed: \(error.localizedDescription)")
-        }
-        audioSession.unlockForConfiguration()
-        #endif
+        PlaybackAudioSession.shared.remove(.livestream)
     }
 }
 
@@ -258,7 +221,6 @@ private final class Session: NSObject, RTCPeerConnectionDelegate, @unchecked Sen
     let gathered = Signal()
     var connection: RTCPeerConnection?
     var resource: URL?
-    var onAudioTrack: ((Session) -> Void)?
     var onVideoTrack: ((Session, VideoTrack) -> Void)?
     var onConnectionChange: ((Session, Bool, Bool) -> Void)?
 
@@ -318,7 +280,6 @@ private final class Session: NSObject, RTCPeerConnectionDelegate, @unchecked Sen
         guard !isStopped else { return }
         if let audio = transceiver.receiver.track as? RTCAudioTrack {
             audio.isEnabled = true
-            onAudioTrack?(self)
         }
         if let video = transceiver.receiver.track as? VideoTrack {
             onVideoTrack?(self, video)
