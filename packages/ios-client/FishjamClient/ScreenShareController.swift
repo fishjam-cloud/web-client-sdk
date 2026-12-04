@@ -78,7 +78,7 @@ final class ScreenShareController: ObservableObject {
 
     private func rejectIfAudioOnly() async throws {
         let rejectVideo = await MainActor.run {
-            cameraStart(connected: self.host.peerStatus == .connected, audioOnly: self.host.audioOnly) == .rejectVideo
+            rejectsVideo(connected: self.host.peerStatus == .connected, audioOnly: self.host.audioOnly)
         }
         if rejectVideo {
             throw TrackTypeError()
