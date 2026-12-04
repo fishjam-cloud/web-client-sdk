@@ -94,9 +94,12 @@ import io.fishjam.client.AudioOutputException
 import io.fishjam.client.BandwidthLimit
 import io.fishjam.client.BandwidthLimits
 import io.fishjam.client.CameraDevice
+import io.fishjam.client.DeviceError
 import io.fishjam.client.FishjamClient
 import io.fishjam.client.ForegroundService
 import io.fishjam.client.ForegroundServiceConfig
+import io.fishjam.client.InitializeDevicesResult
+import io.fishjam.client.InitializeDevicesStatus
 import io.fishjam.client.ObjectFit
 import io.fishjam.client.PeerStatus
 import io.fishjam.client.PeerWithTracks
@@ -129,6 +132,9 @@ private const val INITIALIZING_CAMERA = "Initializing camera..."
 private const val PERMISSIONS_DENIED =
     "Permissions denied. Please grant camera and microphone access in settings."
 private const val INIT_FAILED = "Failed to initialize camera/microphone"
+private const val INIT_STATUS_STARTING = "initializing"
+private const val INIT_STATUS_PERMISSION_DENIED = "permission denied"
+private const val INIT_STATUS_FAILED = "initialization failed"
 private const val RECONNECTED_TOAST_MS = 3_000L
 internal val sandboxCodecs = listOf("Default", "VP8", "H264")
 private val plainKeyboard =
@@ -336,6 +342,7 @@ fun JoinScreen() {
         }
     }
     var permissionsDenied by remember { mutableStateOf(false) }
+    var initStatus by rememberSaveable { mutableStateOf(INIT_STATUS_STARTING) }
     val deviceSetup = remember { DeviceSetup() }
     val lifecycleOwner = LocalLifecycleOwner.current
     var mirrored by rememberSaveable { mutableStateOf(false) }
@@ -372,7 +379,7 @@ fun JoinScreen() {
             LifecycleEventObserver { _, event ->
                 if (event != Lifecycle.Event.ON_RESUME) return@LifecycleEventObserver
                 scope.launch {
-                    val video = prepareDevices(client, deviceSetup) { message, denied ->
+                    val video = prepareDevices(client, deviceSetup, { initStatus = it }) { message, denied ->
                         if (message == null) {
                             if (notice == INITIALIZING_CAMERA) notice = ""
                         } else {
@@ -415,6 +422,11 @@ fun JoinScreen() {
                 if (peerStatus == PeerStatus.Connected) {
                     RoomCodec(client)
                 }
+                Text(text = initStatus, modifier = Modifier.testTag("init-status"))
+                Text(
+                    text = currentCamera?.let { if (it.front) "Front" else "Back" } ?: "No camera",
+                    modifier = Modifier.testTag("camera-name")
+                )
             }
             OutlinedTextField(
                 value = roomName,
@@ -797,6 +809,7 @@ fun JoinScreen() {
                         VideoView(
                             track = video,
                             modifier = Modifier.fillMaxWidth().height(200.dp).testTag("local-video"),
+                            contentDescription = "Local video",
                             mirror = currentCamera?.front == true,
                             objectFit = objectFit
                         )
@@ -865,6 +878,7 @@ fun JoinScreen() {
                             VideoView(
                                 track = video,
                                 modifier = Modifier.fillMaxWidth().height(200.dp).testTag("remote-video"),
+                                contentDescription = "Remote video",
                                 mirror = mirrored,
                                 objectFit = objectFit
                             )
@@ -1319,6 +1333,7 @@ private class DeviceSetup {
 private suspend fun prepareDevices(
     client: FishjamClient,
     setup: DeviceSetup,
+    onInitStatus: (String) -> Unit,
     onStatus: (message: String?, permissionsDenied: Boolean) -> Unit
 ): VideoTrack? {
     setup.lock.withLock {
@@ -1332,12 +1347,14 @@ private suspend fun prepareDevices(
             if (microphone != PermissionStatus.Granted) microphone = client.requestMicrophonePermission()
         }
         if (camera != PermissionStatus.Granted || microphone != PermissionStatus.Granted) {
+            onInitStatus(INIT_STATUS_PERMISSION_DENIED)
             onStatus(PERMISSIONS_DENIED, true)
             return null
         }
         onStatus(INITIALIZING_CAMERA, false)
         try {
-            client.initializeDevices(enableVideo = true, enableAudio = true)
+            val result = client.initializeDevices(enableVideo = true, enableAudio = true)
+            initStatusText(result)?.let(onInitStatus)
             val video = client.startCamera()
             setup.devicesReady = true
             onStatus(null, false)
@@ -1345,10 +1362,26 @@ private suspend fun prepareDevices(
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
+            onInitStatus(INIT_STATUS_FAILED)
             onStatus(INIT_FAILED, false)
             return null
         }
     }
+}
+
+private fun deviceStatusText(name: String, error: DeviceError?): String = when (error) {
+    null -> "$name ok"
+    DeviceError.NotAllowed -> "$name permission denied"
+    DeviceError.NotFound -> "$name not found"
+    DeviceError.Unknown -> "$name failed"
+}
+
+/** Text for the init-status element, or null when the devices were already set up before. */
+private fun initStatusText(result: InitializeDevicesResult): String? {
+    if (result.status == InitializeDevicesStatus.AlreadyInitialized) return null
+    val camera = deviceStatusText("camera", result.errors?.video)
+    val microphone = deviceStatusText("microphone", result.errors?.audio)
+    return "$camera, $microphone"
 }
 
 private suspend fun cameraGranted(client: FishjamClient): Boolean {
