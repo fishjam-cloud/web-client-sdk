@@ -17,13 +17,17 @@ public struct Track {
     public var audioTrack: AudioTrack?
 }
 
+/// Peer metadata from the app, and server metadata attached to the same peer.
 public struct Metadata {
+    /// Set by the peer while connecting to a room.
     public var peer: JSONValue?
+    /// Set by the server while creating the peer.
     public var server: JSONValue?
 }
 
 public struct PeerWithTracks {
     public var id: String
+    /// `peer` set by the peer, and `server` set by the server.
     public var metadata: Metadata?
     public var tracks: [Track]
     public var cameraTrack: Track?
