@@ -17,7 +17,8 @@ extension MediaSession {
             try session.setCategory(
                 AVAudioSession.Category.playAndRecord,
                 mode: .voiceChat,
-                options: [.defaultToSpeaker, .allowBluetoothHFP]
+                    // No .defaultToSpeaker: the call starts on the earpiece, and .none returns there.
+                    options: [.allowBluetoothHFP]
             )
             try session.setActive(true)
         } catch {
