@@ -31,10 +31,10 @@ internal class ScreenShareController(
             return
         }
         if (
-            cameraStart(
+            rejectsVideo(
                 connected = host.peerStatus.value == PeerStatus.Connected,
                 audioOnly = host.isAudioOnly()
-            ) == CameraStart.RejectVideo
+            )
         ) {
             throw TrackTypeError()
         }
