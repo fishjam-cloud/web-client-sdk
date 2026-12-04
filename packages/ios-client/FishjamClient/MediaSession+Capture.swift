@@ -5,6 +5,9 @@ import WebRTC
 
 extension MediaSession {
     func enableAudio() {
+        // Each activation is counted by RTCAudioSession. A second call with no matching
+        // deactivation leaves the session on, so skip it while this one is already active.
+        guard !audioActive else { return }
         #if targetEnvironment(simulator)
         // The simulator voice-processing audio unit aborts inside AudioUnitInitialize.
         #else
