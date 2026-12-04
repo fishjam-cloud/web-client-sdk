@@ -41,6 +41,11 @@ extension MediaSession {
         let track = media[trackId]
         mediaLock.unlock()
         guard let track else { return }
+        // Leaving the room turns the session off. A microphone that stayed on is
+        // published again here, so turn the session back on or it stays silent.
+        if track is RTCAudioTrack {
+            enableAudio()
+        }
         let setup = RTCRtpTransceiverInit()
         setup.direction = .sendOnly
         setup.streamIds = [track.trackId]
