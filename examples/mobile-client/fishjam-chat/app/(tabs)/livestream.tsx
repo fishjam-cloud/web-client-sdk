@@ -86,7 +86,9 @@ export default function LivestreamScreen() {
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView behavior="height" style={styles.container}>
           {connectionError && (
-            <Text style={styles.errorMessage}>{connectionError}</Text>
+            <Text style={styles.errorMessage} testID="livestream-error">
+              {connectionError}
+            </Text>
           )}
           <Image
             style={styles.logo}
@@ -97,23 +99,28 @@ export default function LivestreamScreen() {
             onChangeText={setFishjamId}
             placeholder="Fishjam ID"
             defaultValue={fishjamId}
+            testID="livestream-fishjam-id"
           />
           <TextInput
             onChangeText={setRoomName}
             placeholder="Room Name"
             defaultValue={roomName}
+            testID="livestream-room"
           />
           <Button
             title="Connect to Livestream"
             onPress={onTapConnectViewerButton}
+            testID="open-livestream"
           />
           <Button
             title="Stream Livestream"
             onPress={onTapConnectStreamerButton}
+            testID="open-livestream-streamer"
           />
           <Button
             title="Stream Screen Sharing"
             onPress={onTapConnectScreenSharingButton}
+            testID="open-livestream-screen-sharing"
           />
         </KeyboardAvoidingView>
       </SafeAreaView>

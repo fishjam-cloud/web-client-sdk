@@ -9,7 +9,6 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, InCallButton, NoCameraView } from '../../components';
 import {
@@ -17,13 +16,25 @@ import {
   reportBackgroundBlurFailure,
 } from '../../utils/backgroundBlur';
 import { useMediaPermissions } from '../../hooks/useMediaPermissions';
+import HeaderSafeArea from '../../components/HeaderSafeArea';
 import { BrandColors } from '../../utils/Colors';
+import { errorMessage } from '../../utils/errorMessage';
+import type { ChatPeerMetadata } from '../../utils/peerName';
+import { parseCodec, parseRoomType } from '../../utils/roomOptions';
 
 export default function PreviewScreen() {
-  const { roomName, userName } = useLocalSearchParams<{
+  const params = useLocalSearchParams<{
     roomName: string;
     userName: string;
+    token?: string;
+    roomType?: string;
+    codec?: string;
   }>();
+  const { roomName, userName } = params;
+  const typedToken = params.token?.trim() ?? '';
+  const roomType = parseRoomType(params.roomType);
+  const videoCodec = parseCodec(params.codec);
+  const isAudioOnly = roomType === 'audio_only';
 
   const { getSandboxPeerToken } = useSandbox({
     sandboxApiUrl: process.env.EXPO_PUBLIC_SANDBOX_API_URL ?? '',
@@ -57,8 +68,11 @@ export default function PreviewScreen() {
 
     const setup = async () => {
       try {
-        await initializeDevices({ enableVideo: true, enableAudio: true });
-        await startCamera();
+        await initializeDevices({
+          enableVideo: !isAudioOnly,
+          enableAudio: true,
+        });
+        if (!isAudioOnly) await startCamera();
         await startMicrophone();
         setIsInitialized(true);
       } catch (err) {
@@ -88,34 +102,56 @@ export default function PreviewScreen() {
       setError(null);
 
       const displayName = userName || 'Mobile User';
-      const peerToken = await getSandboxPeerToken(roomName ?? '', displayName);
+      const peerToken =
+        typedToken ||
+        (await getSandboxPeerToken(roomName ?? '', displayName, roomType, {
+          videoCodec,
+        }));
 
-      await joinRoom({
+      await joinRoom<ChatPeerMetadata>({
         peerToken,
-        peerMetadata: {
-          displayName,
-        },
+        peerMetadata: { name: displayName },
       });
 
       hasJoinedRef.current = true;
 
+      // A token-only join has no room name, and an empty path segment
+      // matches no route.
       router.replace({
         pathname: '/room/[roomName]',
-        params: { roomName: roomName ?? '', userName: displayName },
+        params: {
+          roomName: roomName || 'Room',
+          userName: displayName,
+          roomType,
+        },
       });
     } catch (err) {
       console.error('Failed to join room:', err);
-      setError('Failed to join room. Please try again.');
+      const reason = errorMessage(err);
+      setError(`Failed to join room: ${reason}`);
     } finally {
       setIsJoining(false);
     }
-  }, [getSandboxPeerToken, roomName, joinRoom, userName]);
+  }, [
+    getSandboxPeerToken,
+    roomName,
+    joinRoom,
+    userName,
+    typedToken,
+    roomType,
+    videoCodec,
+  ]);
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
-      {error && <Text style={styles.errorText}>{error}</Text>}
+    <HeaderSafeArea style={styles.container}>
+      {error && (
+        <Text style={styles.errorText} testID="status">
+          {error}
+        </Text>
+      )}
 
       <Text style={styles.roomHeading}>{roomName}</Text>
+      {isAudioOnly && <Text style={styles.loadingText}>Audio-only room</Text>}
 
       <View style={styles.cameraPreview}>
         {!isInitialized ? (
@@ -145,6 +181,7 @@ export default function PreviewScreen() {
             style={styles.cameraPreviewView}
             objectFit="cover"
             mirror={true}
+            testID="local-video"
           />
         ) : (
           <NoCameraView username={userName ?? 'You'} />
@@ -155,14 +192,25 @@ export default function PreviewScreen() {
         <InCallButton
           iconName={isMicrophoneOn ? 'microphone' : 'microphone-off'}
           onPress={toggleMicrophone}
-          accessibilityLabel="Toggle Microphone"
+          accessibilityLabel={
+            isMicrophoneOn ? 'Microphone on' : 'Microphone off'
+          }
+          checked={isMicrophoneOn}
+          testID="microphone"
         />
         <InCallButton
           iconName={isCameraOn ? 'camera' : 'camera-off'}
           onPress={toggleCamera}
-          accessibilityLabel="Toggle Camera"
+          accessibilityLabel={isCameraOn ? 'Camera on' : 'Camera off'}
+          checked={isCameraOn}
+          disabled={isAudioOnly}
+          testID="camera"
         />
         <InCallButton
+          accessibilityLabel={isBlurOn ? 'Blur on' : 'Blur off'}
+          checked={isBlurOn}
+          disabled={isAudioOnly}
+          testID="blur"
           iconName={isBlurOn ? 'blur' : 'blur-off'}
           onPress={() =>
             setCameraTrackMiddleware(isBlurOn ? null : backgroundBlur).catch(
@@ -178,16 +226,18 @@ export default function PreviewScreen() {
             title="Open Settings"
             type="secondary"
             onPress={openSettings}
+            testID="settings"
           />
         ) : (
           <Button
             title={isJoining ? 'Joining...' : 'Join Room'}
             onPress={handleJoinRoom}
             disabled={!isInitialized || isJoining}
+            testID="join"
           />
         )}
       </View>
-    </SafeAreaView>
+    </HeaderSafeArea>
   );
 }
 

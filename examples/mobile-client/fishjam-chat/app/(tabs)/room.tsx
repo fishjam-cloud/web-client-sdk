@@ -1,3 +1,8 @@
+import {
+  type RoomType,
+  useConnection,
+  useSandbox,
+} from '@fishjam-cloud/react-native-client';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
@@ -5,14 +10,28 @@ import {
   Image,
   Keyboard,
   KeyboardAvoidingView,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, DismissKeyboard, TextInput } from '../../components';
+import {
+  Button,
+  DismissKeyboard,
+  OptionPicker,
+  TextInput,
+} from '../../components';
+import { BrandColors } from '../../utils/Colors';
+import { errorMessage } from '../../utils/errorMessage';
 import { changeFishjamId } from '../../utils/fishjamIdStore';
+import {
+  CODEC_OPTIONS,
+  type CodecChoice,
+  parseCodec,
+  ROOM_TYPE_OPTIONS,
+} from '../../utils/roomOptions';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const FishjamLogo = require('../../assets/images/fishjam-logo.png');
@@ -24,10 +43,35 @@ const VIDEOROOM_PROD_SANDBOX_URL = process.env.EXPO_PUBLIC_FISHJAM_ID ?? '';
 type VideoRoomEnv = 'staging' | 'prod';
 
 export default function RoomScreen() {
+  const { peerStatus } = useConnection();
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [roomName, setRoomName] = useState('');
   const [userName, setUserName] = useState('');
+  const [token, setToken] = useState('');
+  const [roomType, setRoomType] = useState<RoomType>('conference');
+  const [codec, setCodec] = useState<CodecChoice>('default');
   const [videoRoomEnv, setVideoRoomEnv] = useState<VideoRoomEnv>('prod');
+  const [isFetchingToken, setIsFetchingToken] = useState(false);
+
+  const { getSandboxPeerToken } = useSandbox({
+    sandboxApiUrl: process.env.EXPO_PUBLIC_SANDBOX_API_URL ?? '',
+  });
+
+  const onTapFetchTokenButton = async () => {
+    setIsFetchingToken(true);
+    setConnectionError(null);
+    try {
+      setToken(
+        await getSandboxPeerToken(roomName.trim(), userName.trim(), roomType, {
+          videoCodec: parseCodec(codec),
+        }),
+      );
+    } catch (e) {
+      setConnectionError(`Failed to fetch token: ${errorMessage(e)}`);
+    } finally {
+      setIsFetchingToken(false);
+    }
+  };
 
   const handleEnvChange = (env: VideoRoomEnv) => {
     setVideoRoomEnv(env);
@@ -39,7 +83,8 @@ export default function RoomScreen() {
   };
 
   const validateInputs = () => {
-    if (!roomName) {
+    // A typed token skips the Sandbox API, so the room name is not needed.
+    if (!roomName && !token) {
       throw new Error('Room name is required');
     }
   };
@@ -53,7 +98,7 @@ export default function RoomScreen() {
       Keyboard.dismiss();
       router.push({
         pathname: '/room/preview',
-        params: { roomName, userName: displayName },
+        params: { roomName, userName: displayName, token, roomType, codec },
       });
     } catch (e) {
       const message =
@@ -65,45 +110,93 @@ export default function RoomScreen() {
   return (
     <DismissKeyboard>
       <SafeAreaView style={styles.safeArea}>
-        <KeyboardAvoidingView behavior="height" style={styles.container}>
-          {connectionError && (
-            <Text style={styles.errorMessage}>{connectionError}</Text>
-          )}
-          <Image
-            style={styles.logo}
-            source={FishjamLogo}
-            resizeMode="contain"
-          />
-          {VIDEOROOM_STAGING_SANDBOX_URL && (
-            <View
-              style={{
-                flexDirection: 'row',
-                justifyContent: 'space-around',
-                rowGap: 10,
-              }}>
-              <Button
-                title="Staging"
-                type={videoRoomEnv === 'staging' ? 'primary' : 'secondary'}
-                onPress={() => handleEnvChange('staging')}
-              />
-              <Button
-                title="Production"
-                type={videoRoomEnv === 'prod' ? 'primary' : 'secondary'}
-                onPress={() => handleEnvChange('prod')}
-              />
-            </View>
-          )}
-          <TextInput
-            onChangeText={setRoomName}
-            placeholder="Room Name"
-            defaultValue={roomName}
-          />
-          <TextInput
-            onChangeText={setUserName}
-            placeholder="Your Name (optional)"
-            defaultValue={userName}
-          />
-          <Button title="Connect to Room" onPress={onTapConnectButton} />
+        <KeyboardAvoidingView behavior="height" style={styles.flex}>
+          <ScrollView
+            contentContainerStyle={styles.container}
+            keyboardShouldPersistTaps="handled">
+            {connectionError ? (
+              <Text style={styles.errorMessage} testID="status">
+                {connectionError}
+              </Text>
+            ) : (
+              <View style={styles.statusRow}>
+                <Text style={styles.statusText}>Status:</Text>
+                <Text style={styles.statusText} testID="status">
+                  {peerStatus}
+                </Text>
+              </View>
+            )}
+            <Image
+              style={styles.logo}
+              source={FishjamLogo}
+              resizeMode="contain"
+            />
+            {VIDEOROOM_STAGING_SANDBOX_URL && (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-around',
+                  rowGap: 10,
+                }}>
+                <Button
+                  title="Staging"
+                  type={videoRoomEnv === 'staging' ? 'primary' : 'secondary'}
+                  onPress={() => handleEnvChange('staging')}
+                  testID="env-staging"
+                />
+                <Button
+                  title="Production"
+                  type={videoRoomEnv === 'prod' ? 'primary' : 'secondary'}
+                  onPress={() => handleEnvChange('prod')}
+                  testID="env-production"
+                />
+              </View>
+            )}
+            <TextInput
+              onChangeText={setRoomName}
+              placeholder="Room Name"
+              defaultValue={roomName}
+              testID="room"
+            />
+            <TextInput
+              onChangeText={setUserName}
+              placeholder="Your Name (optional)"
+              defaultValue={userName}
+              testID="peer"
+            />
+            <OptionPicker
+              label="Room type"
+              options={ROOM_TYPE_OPTIONS}
+              selected={roomType}
+              onSelect={setRoomType}
+              testID="room-type"
+            />
+            <OptionPicker
+              label="Video codec"
+              options={CODEC_OPTIONS}
+              selected={codec}
+              onSelect={setCodec}
+              testID="video-codec"
+            />
+            <Button
+              title={isFetchingToken ? 'Fetching token...' : 'Fetch token'}
+              type="secondary"
+              onPress={onTapFetchTokenButton}
+              disabled={!roomName.trim() || !userName.trim() || isFetchingToken}
+              testID="fetch"
+            />
+            <TextInput
+              onChangeText={setToken}
+              placeholder="Peer token (optional, skips the Sandbox API)"
+              value={token}
+              testID="token"
+            />
+            <Button
+              title="Connect to Room"
+              onPress={onTapConnectButton}
+              testID="connect"
+            />
+          </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </DismissKeyboard>
@@ -115,12 +208,24 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#BFE7F8',
   },
-  container: {
+  flex: {
     flex: 1,
+  },
+  container: {
+    flexGrow: 1,
     justifyContent: 'center',
     backgroundColor: '#BFE7F8',
     padding: 20,
-    gap: 24,
+    gap: 16,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  statusText: {
+    color: BrandColors.darkBlue100,
+    fontSize: 14,
   },
   errorMessage: {
     color: 'black',

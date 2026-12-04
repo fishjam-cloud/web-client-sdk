@@ -10,6 +10,7 @@ type TextInputProps = {
   defaultValue?: string;
   editable?: boolean;
   onChangeText?: (text: string) => void;
+  testID?: string;
 };
 
 export default function TextInput({
@@ -18,6 +19,7 @@ export default function TextInput({
   defaultValue,
   editable = true,
   onChangeText = () => {},
+  testID,
 }: TextInputProps) {
   const [isFocused, setIsFocused] = useState(false);
 
@@ -31,6 +33,8 @@ export default function TextInput({
     <View>
       <RNTextInput
         style={inputStyle}
+        testID={testID}
+        accessibilityLabel={placeholder}
         placeholder={placeholder}
         placeholderTextColor={AdditionalColors.grey80}
         value={value}
@@ -40,6 +44,7 @@ export default function TextInput({
         editable={editable}
         onChangeText={onChangeText}
         autoCapitalize="none"
+        autoCorrect={false}
         selectionColor={TextColors.additionalLightText}
       />
     </View>
