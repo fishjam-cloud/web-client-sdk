@@ -242,7 +242,7 @@ class FishjamClient(
         try {
             send { it.setTargetTrackVariant(trackId, variant.toCore()) }
         } catch (error: IllegalStateException) {
-            Log.w("FishjamClient", "setReceivedQuality ignored: ${error.message}")
+            FishjamLog.w("FishjamClient", "setReceivedQuality ignored: ${error.message}")
         }
     }
 
