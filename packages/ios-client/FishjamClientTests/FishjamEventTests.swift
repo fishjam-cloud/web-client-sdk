@@ -75,6 +75,18 @@ final class FishjamEventTests: XCTestCase {
         XCTAssertEqual(names, ["reconnectionStarted", "joined local peers=", "reconnected"])
     }
 
+    func testConnectingDuringARetryStillReportsJoinedAndReconnected() {
+        join()
+        var names: [String] = []
+        names += run(reconnection(.reconnecting))
+        names += run(status(.connecting))
+        names += run(roomChanged(local: nil, remote: []))
+        names += run(roomChanged(local: peer("local"), remote: []))
+        names += run(reconnection(.idle))
+
+        XCTAssertEqual(names, ["reconnectionStarted", "joined local peers=", "reconnected"])
+    }
+
     func testNoDisconnectedWhileReconnecting() {
         join()
         let names = run(reconnection(.reconnecting)) + run(roomChanged(local: nil, remote: []))
