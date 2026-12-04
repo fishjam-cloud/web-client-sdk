@@ -116,6 +116,19 @@ class FishjamEventTest {
     }
 
     @Test
+    fun connectingDuringARetryStillReportsJoinedAndReconnected() {
+        join()
+        val names =
+            run(reconnection(SdkApi.ReconnectionStatus.RECONNECTION_STATUS_RECONNECTING)) +
+                run(status(SdkApi.PeerStatus.PEER_STATUS_CONNECTING)) +
+                run(roomChanged(local = null, remote = emptyList())) +
+                run(roomChanged(local = peerState("local"), remote = emptyList())) +
+                run(reconnection(SdkApi.ReconnectionStatus.RECONNECTION_STATUS_IDLE))
+
+        assertEquals(listOf("reconnectionStarted", "joined local peers=", "reconnected"), names)
+    }
+
+    @Test
     fun noDisconnectedWhileReconnecting() {
         join()
         val names =
