@@ -32,7 +32,9 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
     public var isMicrophoneOn: Bool { microphone.isOn }
     public var cameraDeviceError: DeviceError? { camera.deviceError }
     public var microphoneDeviceError: DeviceError? { microphone.deviceError }
+    /// The audio output the system is using, or nil before one is chosen.
     @Published public private(set) var currentAudioOutput: AudioDevice?
+    /// Outputs the app can show. A specific Bluetooth or AirPlay device is chosen with `showAudioRoutePicker()`.
     @Published public private(set) var availableAudioOutputs: [AudioDevice] = []
 
     private let handle: OpaquePointer
@@ -268,7 +270,8 @@ extension FishjamClient {
         audioOutput.showAudioRoutePicker()
     }
 
-    /// Forces the built-in speaker, or clears that override with `.none`.
+    /// Forces the built-in speaker, or returns to the earpiece with `.none`.
+    /// Throws `AudioOutputException` with code `override` when the route cannot be changed.
     public func overrideAudioOutput(_ output: AudioOutputOverride) throws {
         try audioOutput.overrideAudioOutput(output)
     }
