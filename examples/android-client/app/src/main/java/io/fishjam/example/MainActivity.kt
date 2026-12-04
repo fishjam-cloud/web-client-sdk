@@ -64,13 +64,11 @@ import io.fishjam.client.AudioOutputErrorCode
 import io.fishjam.client.AudioOutputException
 import io.fishjam.client.CameraDevice
 import io.fishjam.client.FishjamClient
-import io.fishjam.client.inboundVideoBytesReceived
 import io.fishjam.client.ObjectFit
 import io.fishjam.client.PeerStatus
 import io.fishjam.client.PeerWithTracks
 import io.fishjam.client.PermissionStatus
 import io.fishjam.client.ReconnectionStatus
-import io.fishjam.client.receivedKilobitsPerSecond
 import io.fishjam.client.VideoView
 import java.net.HttpURLConnection
 import java.net.URL
