@@ -150,7 +150,7 @@ fun JoinScreen() {
                         highKbps = 1500
                     ),
                 videoConfig =
-                    VideoConfig(
+                    VideoConfig.Simulcast(
                         sentQualities = listOf(Variant.Low, Variant.Medium, Variant.High)
                     )
             )

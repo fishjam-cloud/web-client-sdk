@@ -35,7 +35,7 @@ class FishjamClient(
     debug: Boolean = false,
     reconnect: ReconnectConfig = ReconnectConfig(),
     private val bandwidthLimits: BandwidthLimits = BandwidthLimits(),
-    private val videoConfig: VideoConfig = VideoConfig()
+    private val videoConfig: VideoConfig = VideoConfig.Simulcast()
 ) : AutoCloseable {
     private val appContext = context.applicationContext
     private val _peerStatus = MutableStateFlow<PeerStatus>(PeerStatus.Idle)
