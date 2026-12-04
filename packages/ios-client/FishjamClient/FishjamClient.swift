@@ -670,6 +670,27 @@ extension FishjamClient {
         guard !closed else { return }
         setRoom(roomState.attaching(session.mediaSnapshot()))
     }
+
+    private func bandwidthCall(_ body: (FishjamCoreClient) throws -> Void) throws {
+        guard let core = activeCore else { return }
+        do {
+            try body(core)
+        } catch let error as CoreError {
+            throw bandwidthException(error)
+        }
+    }
+
+    private func bandwidthException(_ error: CoreError) -> Error {
+        if case let .Bandwidth(detail, reason) = error {
+            let mapped: BandwidthErrorReason = switch reason {
+            case .trackNotFound: .trackNotFound
+            case .singleLimitExpected: .singleLimitExpected
+            case .notASimulcastVariant: .notASimulcastVariant
+            }
+            return BandwidthException(reason: mapped, message: detail)
+        }
+        return MediaErrorMessage(error.detail)
+    }
 }
 
 private func onMain(_ body: @escaping () -> Void) {
@@ -684,27 +705,6 @@ private struct StatusWaiter {
     let matches: (PeerStatus) -> Bool
     let isStale: () -> Bool
     let continuation: CheckedContinuation<Void, Never>
-}
-
-private func bandwidthCall(_ body: (FishjamCoreClient) throws -> Void) throws {
-    guard let core = activeCore else { return }
-    do {
-        try body(core)
-    } catch let error as CoreError {
-        throw bandwidthException(error)
-    }
-}
-
-private func bandwidthException(_ error: CoreError) -> Error {
-    if case let .Bandwidth(detail, reason) = error {
-        let mapped: BandwidthErrorReason = switch reason {
-        case .trackNotFound: .trackNotFound
-        case .singleLimitExpected: .singleLimitExpected
-        case .notASimulcastVariant: .notASimulcastVariant
-        }
-        return BandwidthException(reason: mapped, message: detail)
-    }
-    return MediaErrorMessage(error.detail)
 }
 
 private struct MediaErrorMessage: LocalizedError {
