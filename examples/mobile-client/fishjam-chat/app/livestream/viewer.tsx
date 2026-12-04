@@ -46,7 +46,11 @@ export default function LivestreamViewerScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <View style={styles.box}>
-        {error && <Text style={styles.errorText}>Error: {error}</Text>}
+        {error && (
+          <Text style={styles.errorText} testID="livestream-error">
+            Error: {error}
+          </Text>
+        )}
         <Text style={styles.roomHeading}>{roomName}</Text>
         <View style={styles.videoView}>
           {stream ? (
@@ -55,6 +59,7 @@ export default function LivestreamViewerScreen() {
               mediaStream={stream}
               objectFit="contain"
               mirror={false}
+              testID="livestream-video"
             />
           ) : (
             <View style={styles.placeholder}>
@@ -64,7 +69,7 @@ export default function LivestreamViewerScreen() {
             </View>
           )}
         </View>
-        <Text style={styles.statusText}>
+        <Text style={styles.statusText} testID="livestream-status">
           Status: {isConnected ? 'Connected' : 'Disconnected'}
         </Text>
       </View>

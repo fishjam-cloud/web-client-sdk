@@ -106,7 +106,11 @@ export default function LivestreamStreamerScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <View style={styles.box}>
-        {error && <Text style={styles.errorText}>Error: {error}</Text>}
+        {error && (
+          <Text style={styles.errorText} testID="streamer-error">
+            Error: {error}
+          </Text>
+        )}
         <Text style={styles.roomHeading}>{roomName}</Text>
         <View style={styles.videoView}>
           {cameraStream ? (
@@ -115,6 +119,7 @@ export default function LivestreamStreamerScreen() {
               mediaStream={cameraStream}
               objectFit="cover"
               mirror={true}
+              testID="streamer-preview"
             />
           ) : (
             <View style={styles.placeholder}>
@@ -134,9 +139,10 @@ export default function LivestreamStreamerScreen() {
             title={isConnected ? 'Stop Streaming' : 'Start Streaming'}
             onPress={isConnected ? handleDisconnect : handleConnect}
             disabled={!isInitialized}
+            testID={isConnected ? 'streamer-stop' : 'streamer-start'}
           />
         )}
-        <Text style={styles.statusText}>
+        <Text style={styles.statusText} testID="streamer-status">
           Status:{' '}
           {isConnected
             ? 'Streaming'

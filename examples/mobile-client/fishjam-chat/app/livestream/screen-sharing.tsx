@@ -100,7 +100,11 @@ export default function LivestreamScreenSharingScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <View style={styles.box}>
-        {error && <Text style={styles.errorText}>Error: {error}</Text>}
+        {error && (
+          <Text style={styles.errorText} testID="screen-sharing-error">
+            Error: {error}
+          </Text>
+        )}
 
         <Text style={styles.roomHeading}>{roomName}</Text>
 
@@ -116,16 +120,18 @@ export default function LivestreamScreenSharingScreen() {
             title={isStarting ? 'Starting...' : 'Start Screen Capture'}
             onPress={handleStartScreenShare}
             disabled={isStarting}
+            testID="screen-sharing-start"
           />
         ) : (
           <Button
             title="Stop Screen Capture"
             onPress={handleStopScreenShare}
             type="secondary"
+            testID="screen-sharing-stop"
           />
         )}
 
-        <Text style={styles.statusText}>
+        <Text style={styles.statusText} testID="screen-sharing-status">
           Status: {isScreenSharing ? 'Streaming' : 'Not streaming'}
         </Text>
       </View>
