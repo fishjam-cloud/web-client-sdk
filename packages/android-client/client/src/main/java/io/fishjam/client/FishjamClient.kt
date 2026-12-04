@@ -33,7 +33,9 @@ class FishjamClient(
     context: Context,
     fishjamId: String,
     debug: Boolean = false,
-    reconnect: ReconnectConfig = ReconnectConfig()
+    reconnect: ReconnectConfig = ReconnectConfig(),
+    private val bandwidthLimits: BandwidthLimits = BandwidthLimits(),
+    private val videoConfig: VideoConfig = VideoConfig.Simulcast()
 ) : AutoCloseable {
     private val appContext = context.applicationContext
     private val _peerStatus = MutableStateFlow<PeerStatus>(PeerStatus.Idle)
@@ -115,6 +117,8 @@ class FishjamClient(
                     .setDebug(debug)
                     .setClientType("android")
                     .setReconnectConfig(reconnect.toProto())
+                    .setBandwidthLimits(bandwidthLimits.toProto())
+                    .setVideoConfig(videoConfig.toProto())
                     .build()
                     .toByteArray(),
                 events
@@ -168,6 +172,64 @@ class FishjamClient(
             synchronized(joinLock) {
                 if (joinResult === waiter) joinResult = null
             }
+        }
+    }
+
+    /**
+     * Sets the outgoing limit for [trackId].
+     * Throws [BandwidthException] when the track is missing, or a layer list is
+     * passed for a track that sends one encoding.
+     */
+    fun setTrackBandwidth(trackId: String, limit: BandwidthLimit) {
+        throwIfBandwidthRejected(
+            call(
+                SdkApi.SdkRequest
+                    .newBuilder()
+                    .setSetTrackBandwidth(limit.toRequest(trackId))
+                    .build()
+            )
+        )
+    }
+
+    /**
+     * Sets one simulcast layer's limit for [trackId].
+     * Throws [BandwidthException] when the track is missing or [variant] is not a simulcast layer.
+     */
+    fun setEncodingBandwidth(trackId: String, variant: Variant, kbps: Int) {
+        throwIfBandwidthRejected(
+            call(
+                SdkApi.SdkRequest
+                    .newBuilder()
+                    .setSetEncodingBandwidth(
+                        SdkApi.SetEncodingBandwidth
+                            .newBuilder()
+                            .setTrackId(trackId)
+                            .setVariant(variant.toProto())
+                            .setKbps(kbps.coerceAtLeast(0))
+                    ).build()
+            )
+        )
+    }
+
+    /**
+     * Asks the server to send [variant] for the remote track [trackId].
+     * A missing track, a track that is not simulcast, or a variant the server
+     * is not sending is logged and ignored.
+     */
+    fun setReceivedQuality(trackId: String, variant: Variant) {
+        try {
+            send(
+                SdkApi.SdkRequest
+                    .newBuilder()
+                    .setSetTargetTrackVariant(
+                        SdkApi.SetTargetTrackVariant
+                            .newBuilder()
+                            .setTrackId(trackId)
+                            .setVariant(variant.toProto())
+                    ).build()
+            )
+        } catch (error: IllegalStateException) {
+            Log.w("FishjamClient", "setReceivedQuality ignored: ${error.message}")
         }
     }
 
@@ -325,12 +387,15 @@ class FishjamClient(
     private fun withLocalCamera(current: RoomState): RoomState {
         val track = localCamera ?: return withoutLocalCameraPreview(current)
         if (current.localPeer?.cameraTrack?.videoTrack != null) return current
+        val existing = current.localPeer?.cameraTrack
         val camera =
             Track(
-                trackId = current.localPeer?.cameraTrack?.trackId.orEmpty(),
+                trackId = existing?.trackId.orEmpty(),
                 metadata = TrackMetadata(type = "camera", paused = false, displayName = null),
                 videoTrack = track,
-                audioTrack = null
+                audioTrack = null,
+                simulcastConfig = existing?.simulcastConfig ?: SimulcastConfig.Disabled,
+                encoding = existing?.encoding
             )
         val otherTracks = current.localPeer?.tracks?.filter { it.metadata?.type != "camera" } ?: emptyList()
         val local =
@@ -484,6 +549,22 @@ class FishjamClient(
         if (response.code != 0) {
             throw IllegalStateException(SdkApi.SdkResponse.parseFrom(response.payload).error.message)
         }
+    }
+
+    private fun throwIfBandwidthRejected(response: NativeCallResult) {
+        if (response.code == 0) return
+        val error = SdkApi.SdkResponse.parseFrom(response.payload).error
+        val reason = when (error.bandwidthErrorReason) {
+            SdkApi.BandwidthErrorReason.BANDWIDTH_ERROR_REASON_TRACK_NOT_FOUND ->
+                BandwidthErrorReason.TrackNotFound
+            SdkApi.BandwidthErrorReason.BANDWIDTH_ERROR_REASON_SINGLE_LIMIT_EXPECTED ->
+                BandwidthErrorReason.SingleLimitExpected
+            SdkApi.BandwidthErrorReason.BANDWIDTH_ERROR_REASON_NOT_A_SIMULCAST_VARIANT ->
+                BandwidthErrorReason.NotASimulcastVariant
+            else -> null
+        }
+        if (reason == null) throw IllegalStateException(error.message)
+        throw BandwidthException(reason, error.message)
     }
 
     private fun call(request: SdkApi.SdkRequest): NativeCallResult {
