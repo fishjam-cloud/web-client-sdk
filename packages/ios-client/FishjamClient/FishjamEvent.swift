@@ -2,11 +2,6 @@ import Foundation
 import WebRTC
 
 /// Everything that happens to a `FishjamClient`, delivered in order through `FishjamClient.events`.
-///
-/// This is the same set as the web `FishjamClient.on(...)` events, except for events
-/// that the native SDKs have no source for: `socketOpen`, `socketClose`, `socketError`, components,
-/// `tracksPriorityChanged`, `bandwidthEstimationChanged`, data channels, `localTrackMuted`,
-/// `localTrackUnmuted`, `localTrackEncodingEnabled` and `localTrackEncodingDisabled`.
 public enum FishjamEvent {
     // MARK: Connection and auth
 
@@ -35,12 +30,20 @@ public enum FishjamEvent {
 
     // MARK: Remote peers and tracks
 
+    /// A remote peer joined. Its tracks are listed, but their media is not ready yet.
     case peerJoined(PeerWithTracks)
+    /// A remote peer left.
+    /// Also sent for every remote peer after `reconnectionStarted`, and after `leaveRoom()`.
     case peerLeft(PeerWithTracks)
+    /// A remote peer's metadata or tracks changed.
     case peerUpdated(PeerWithTracks)
+    /// A remote track was added. Its media is not ready to show yet.
     case trackAdded(peerId: String, track: Track)
+    /// A remote track's media can be shown.
     case trackReady(peerId: String, track: Track)
+    /// A remote track was removed.
     case trackRemoved(peerId: String, track: Track)
+    /// A remote track's metadata changed.
     case trackUpdated(peerId: String, track: Track)
 
     // MARK: Local peer and tracks
@@ -99,7 +102,6 @@ struct FishjamEventMapper {
         switch status {
         case .connecting:
             retrying = previous == .connected
-            reconnecting = false
             retriesExhausted = false
             // A retry is announced by reconnectionStarted, not by connectionStarted.
             return retrying ? [] : [.connectionStarted]
