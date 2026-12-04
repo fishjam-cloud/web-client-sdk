@@ -145,9 +145,13 @@ final class AudioOutputManager {
     var onChange: ((AudioDevice?, [AudioDevice]) -> Void)?
 
     private var routeObserver: NSObjectProtocol?
+    private var routePickerView: AVRoutePickerView?
 
     deinit {
         stopObserving()
+        if let picker = routePickerView {
+            DispatchQueue.main.async { picker.removeFromSuperview() }
+        }
     }
 
     func snapshot() -> (current: AudioDevice?, available: [AudioDevice]) {
@@ -173,19 +177,29 @@ final class AudioOutputManager {
     }
 
     func showAudioRoutePicker() {
-        let present = {
-            let picker = AVRoutePickerView(frame: .zero)
-            let keyWindow = UIApplication.shared.connectedScenes
-                .compactMap { $0 as? UIWindowScene }
+        let present = { [weak self] in
+            guard let self else { return }
+            guard let keyWindow = UIApplication.shared.connectedScenes
+                .compactMap({ $0 as? UIWindowScene })
                 .flatMap(\.windows)
                 .first(where: \.isKeyWindow)
-            keyWindow?.addSubview(picker)
+            else { return }
+
+            // On iOS 27 the picker must stay on screen after the tap, or it never opens.
+            // So keep one hidden picker attached to the key window and reuse it.
+            let picker = self.routePickerView ?? AVRoutePickerView(frame: .zero)
+            picker.alpha = 0
+            if picker.window !== keyWindow {
+                picker.removeFromSuperview()
+                keyWindow.addSubview(picker)
+            }
+            self.routePickerView = picker
+
             // AVRoutePickerView has no API to open itself; tapping its button does.
             picker.subviews
                 .compactMap { $0 as? UIButton }
                 .first?
                 .sendActions(for: .touchUpInside)
-            picker.removeFromSuperview()
         }
         if Thread.isMainThread {
             present()
