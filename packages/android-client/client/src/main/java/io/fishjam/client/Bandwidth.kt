@@ -43,29 +43,27 @@ data class BandwidthLimits(
         .build()
 }
 
-/** Which camera layers to send. Other video tracks always send one encoding. */
-enum class VideoSendMode {
-    Simulcast,
-    Single
-}
-
 /**
- * Camera layers to send. [VideoSendMode.Simulcast] with an empty
- * [sentQualities] list sends low, medium, and high. A layer left out of the
- * list stays in the offer with `active = false`.
+ * Camera layers to send.
+ * [Simulcast] with an empty [Simulcast.sentQualities] list sends low, medium, and high.
+ * A layer left out of the list stays in the offer with `active = false`.
+ * [Single] sends the camera as one encoding. Other video tracks always send one encoding.
  */
-data class VideoConfig(
-    val mode: VideoSendMode = VideoSendMode.Simulcast,
-    val sentQualities: List<Variant> = listOf(Variant.Low, Variant.Medium, Variant.High)
-) {
+sealed class VideoConfig {
+    data object Single : VideoConfig()
+
+    data class Simulcast(
+        val sentQualities: List<Variant> = listOf(Variant.Low, Variant.Medium, Variant.High)
+    ) : VideoConfig()
+
     internal fun toProto(): SdkApi.VideoConfig {
         val builder = SdkApi.VideoConfig.newBuilder()
-        when (mode) {
-            VideoSendMode.Simulcast -> {
+        when (this) {
+            is Simulcast -> {
                 builder.mode = SdkApi.VideoSendMode.VIDEO_SEND_MODE_SIMULCAST
                 sentQualities.forEach { variant -> builder.addSentQualities(variant.toProto()) }
             }
-            VideoSendMode.Single -> builder.mode = SdkApi.VideoSendMode.VIDEO_SEND_MODE_SINGLE
+            Single -> builder.mode = SdkApi.VideoSendMode.VIDEO_SEND_MODE_SINGLE
         }
         return builder.build()
     }
