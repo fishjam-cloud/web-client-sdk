@@ -1,8 +1,6 @@
 package io.fishjam.client
 
 import android.content.Context
-import io.fishjam.client.webrtcutils.H264AndSoftwareVideoDecoderFactory
-import io.fishjam.client.webrtcutils.H264AndSoftwareVideoEncoderFactory
 import org.webrtc.PeerConnectionFactory
 import org.webrtc.SoftwareVideoDecoderFactory
 import org.webrtc.SoftwareVideoEncoderFactory
