@@ -22,7 +22,7 @@ struct JoinView: View {
             mediumKbps: 500,
             highKbps: 1500
         ),
-        videoConfig: VideoConfig(sentQualities: [.low, .medium, .high])
+        videoConfig: .simulcast(sentQualities: [.low, .medium, .high])
     )
     @State var roomName = "testtest"
     @State var peerName = "ios"

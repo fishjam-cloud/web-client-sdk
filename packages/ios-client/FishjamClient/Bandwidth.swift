@@ -57,31 +57,18 @@ public struct BandwidthLimits {
     }
 }
 
-/// Which camera layers to send. Other video tracks always send one encoding.
-public enum VideoSendMode {
-    case simulcast
+/// Camera layers to send.
+/// `.simulcast` with an empty list sends low, medium, and high.
+/// A layer left out of the list stays in the offer with `active = false`.
+/// `.single` sends the camera as one encoding. Other video tracks always send one encoding.
+public enum VideoConfig {
     case single
-}
-
-/// Camera layers to send. `.simulcast` with an empty `sentQualities` list
-/// sends low, medium, and high. A layer left out of the list stays in the
-/// offer with `active = false`.
-public struct VideoConfig {
-    public var mode: VideoSendMode
-    public var sentQualities: [Variant]
-
-    public init(
-        mode: VideoSendMode = .simulcast,
-        sentQualities: [Variant] = [.low, .medium, .high]
-    ) {
-        self.mode = mode
-        self.sentQualities = sentQualities
-    }
+    case simulcast(sentQualities: [Variant])
 
     func toProto() -> Fishjam_Sdk_VideoConfig {
         var config = Fishjam_Sdk_VideoConfig()
-        switch mode {
-        case .simulcast:
+        switch self {
+        case let .simulcast(sentQualities):
             config.mode = .simulcast
             config.sentQualities = sentQualities.map(\.proto)
         case .single:
