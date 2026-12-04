@@ -1,7 +1,6 @@
 package io.fishjam.client
 
 import fishjam.sdk.SdkApi
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,13 +32,13 @@ class TrackTypeErrorTest {
 
     @Test
     fun connectedAudioOnlyRejectsBeforeTheCameraOpens() {
-        assertEquals(CameraStart.RejectVideo, cameraStart(connected = true, audioOnly = true))
+        assertTrue(rejectsVideo(connected = true, audioOnly = true))
     }
 
     @Test
     fun notConnectedOpensTheCameraAndPublishesInTheBackground() {
-        assertEquals(CameraStart.OpenAndPublish, cameraStart(connected = false, audioOnly = true))
-        assertEquals(CameraStart.OpenAndPublish, cameraStart(connected = true, audioOnly = false))
-        assertEquals(CameraStart.OpenAndPublish, cameraStart(connected = false, audioOnly = false))
+        assertFalse(rejectsVideo(connected = false, audioOnly = true))
+        assertFalse(rejectsVideo(connected = true, audioOnly = false))
+        assertFalse(rejectsVideo(connected = false, audioOnly = false))
     }
 }
