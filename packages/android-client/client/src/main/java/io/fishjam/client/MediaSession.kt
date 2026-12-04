@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
 import fishjam.sdk.SdkApi
-import io.fishjam.client.webrtcutils.H264AndSoftwareVideoDecoderFactory
-import io.fishjam.client.webrtcutils.H264AndSoftwareVideoEncoderFactory
 import java.math.BigInteger
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
