@@ -236,7 +236,9 @@ class LivestreamViewer(
             val answer = withContext(Dispatchers.IO) { signaling.postOffer(url, target.token, offer) }
             target.resource = answer.resource
             if (target.stopped.get()) {
-                withContext(Dispatchers.IO) { signaling.delete(answer.resource, target.token) }
+                answer.resource?.let { resource ->
+                    withContext(Dispatchers.IO) { signaling.delete(resource, target.token) }
+                }
                 target.resource = null
                 throw CancellationException("The livestream was disconnected while connecting.")
             }
