@@ -2,6 +2,19 @@ package io.fishjam.client
 
 import fishjam.sdk.SdkApi
 
+/** Why [FishjamClient.setTrackBandwidth] or [FishjamClient.setEncodingBandwidth] failed. */
+enum class BandwidthErrorReason {
+    TrackNotFound,
+    SingleLimitExpected,
+    NotASimulcastVariant
+}
+
+/** A bandwidth limit was rejected. [reason] says which check failed. */
+class BandwidthException(
+    val reason: BandwidthErrorReason,
+    message: String
+) : Exception(message)
+
 /** One simulcast layer. Low is the smallest picture, high is the full picture. */
 enum class Variant {
     Low,

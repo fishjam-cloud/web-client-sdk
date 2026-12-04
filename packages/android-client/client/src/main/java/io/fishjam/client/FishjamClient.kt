@@ -175,40 +175,62 @@ class FishjamClient(
         }
     }
 
+    /**
+     * Sets the outgoing limit for [trackId].
+     * Throws [BandwidthException] when the track is missing, or a layer list is
+     * passed for a track that sends one encoding.
+     */
     fun setTrackBandwidth(trackId: String, limit: BandwidthLimit) {
-        send(
-            SdkApi.SdkRequest
-                .newBuilder()
-                .setSetTrackBandwidth(limit.toRequest(trackId))
-                .build()
+        throwIfBandwidthRejected(
+            call(
+                SdkApi.SdkRequest
+                    .newBuilder()
+                    .setSetTrackBandwidth(limit.toRequest(trackId))
+                    .build()
+            )
         )
     }
 
+    /**
+     * Sets one simulcast layer's limit for [trackId].
+     * Throws [BandwidthException] when the track is missing or [variant] is not a simulcast layer.
+     */
     fun setEncodingBandwidth(trackId: String, variant: Variant, kbps: Int) {
-        send(
-            SdkApi.SdkRequest
-                .newBuilder()
-                .setSetEncodingBandwidth(
-                    SdkApi.SetEncodingBandwidth
-                        .newBuilder()
-                        .setTrackId(trackId)
-                        .setVariant(variant.toProto())
-                        .setKbps(kbps.coerceAtLeast(0))
-                ).build()
+        throwIfBandwidthRejected(
+            call(
+                SdkApi.SdkRequest
+                    .newBuilder()
+                    .setSetEncodingBandwidth(
+                        SdkApi.SetEncodingBandwidth
+                            .newBuilder()
+                            .setTrackId(trackId)
+                            .setVariant(variant.toProto())
+                            .setKbps(kbps.coerceAtLeast(0))
+                    ).build()
+            )
         )
     }
 
+    /**
+     * Asks the server to send [variant] for the remote track [trackId].
+     * A missing track, a track that is not simulcast, or a variant the server
+     * is not sending is logged and ignored.
+     */
     fun setReceivedQuality(trackId: String, variant: Variant) {
-        send(
-            SdkApi.SdkRequest
-                .newBuilder()
-                .setSetTargetTrackVariant(
-                    SdkApi.SetTargetTrackVariant
-                        .newBuilder()
-                        .setTrackId(trackId)
-                        .setVariant(variant.toProto())
-                ).build()
-        )
+        try {
+            send(
+                SdkApi.SdkRequest
+                    .newBuilder()
+                    .setSetTargetTrackVariant(
+                        SdkApi.SetTargetTrackVariant
+                            .newBuilder()
+                            .setTrackId(trackId)
+                            .setVariant(variant.toProto())
+                    ).build()
+            )
+        } catch (error: IllegalStateException) {
+            Log.w("FishjamClient", "setReceivedQuality ignored: ${error.message}")
+        }
     }
 
     /** Replaces this peer's metadata. Other peers get a peer update when it changed. */
@@ -527,6 +549,22 @@ class FishjamClient(
         if (response.code != 0) {
             throw IllegalStateException(SdkApi.SdkResponse.parseFrom(response.payload).error.message)
         }
+    }
+
+    private fun throwIfBandwidthRejected(response: NativeCallResult) {
+        if (response.code == 0) return
+        val error = SdkApi.SdkResponse.parseFrom(response.payload).error
+        val reason = when (error.bandwidthErrorReason) {
+            SdkApi.BandwidthErrorReason.BANDWIDTH_ERROR_REASON_TRACK_NOT_FOUND ->
+                BandwidthErrorReason.TrackNotFound
+            SdkApi.BandwidthErrorReason.BANDWIDTH_ERROR_REASON_SINGLE_LIMIT_EXPECTED ->
+                BandwidthErrorReason.SingleLimitExpected
+            SdkApi.BandwidthErrorReason.BANDWIDTH_ERROR_REASON_NOT_A_SIMULCAST_VARIANT ->
+                BandwidthErrorReason.NotASimulcastVariant
+            else -> null
+        }
+        if (reason == null) throw IllegalStateException(error.message)
+        throw BandwidthException(reason, error.message)
     }
 
     private fun call(request: SdkApi.SdkRequest): NativeCallResult {
