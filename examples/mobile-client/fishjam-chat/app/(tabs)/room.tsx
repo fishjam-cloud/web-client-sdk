@@ -1,6 +1,7 @@
 import {
   type RoomType,
   useConnection,
+  useSandbox,
 } from '@fishjam-cloud/react-native-client';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -23,10 +24,12 @@ import {
   TextInput,
 } from '../../components';
 import { BrandColors } from '../../utils/Colors';
+import { errorMessage } from '../../utils/errorMessage';
 import { changeFishjamId } from '../../utils/fishjamIdStore';
 import {
   CODEC_OPTIONS,
   type CodecChoice,
+  parseCodec,
   ROOM_TYPE_OPTIONS,
 } from '../../utils/roomOptions';
 
@@ -48,6 +51,27 @@ export default function RoomScreen() {
   const [roomType, setRoomType] = useState<RoomType>('conference');
   const [codec, setCodec] = useState<CodecChoice>('default');
   const [videoRoomEnv, setVideoRoomEnv] = useState<VideoRoomEnv>('prod');
+  const [isFetchingToken, setIsFetchingToken] = useState(false);
+
+  const { getSandboxPeerToken } = useSandbox({
+    sandboxApiUrl: process.env.EXPO_PUBLIC_SANDBOX_API_URL ?? '',
+  });
+
+  const onTapFetchTokenButton = async () => {
+    setIsFetchingToken(true);
+    setConnectionError(null);
+    try {
+      setToken(
+        await getSandboxPeerToken(roomName.trim(), userName.trim(), roomType, {
+          videoCodec: parseCodec(codec),
+        }),
+      );
+    } catch (e) {
+      setConnectionError(`Failed to fetch token: ${errorMessage(e)}`);
+    } finally {
+      setIsFetchingToken(false);
+    }
+  };
 
   const handleEnvChange = (env: VideoRoomEnv) => {
     setVideoRoomEnv(env);
@@ -154,10 +178,17 @@ export default function RoomScreen() {
               onSelect={setCodec}
               testID="video-codec"
             />
+            <Button
+              title={isFetchingToken ? 'Fetching token...' : 'Fetch token'}
+              type="secondary"
+              onPress={onTapFetchTokenButton}
+              disabled={!roomName.trim() || !userName.trim() || isFetchingToken}
+              testID="fetch"
+            />
             <TextInput
               onChangeText={setToken}
               placeholder="Peer token (optional, skips the Sandbox API)"
-              defaultValue={token}
+              value={token}
               testID="token"
             />
             <Button

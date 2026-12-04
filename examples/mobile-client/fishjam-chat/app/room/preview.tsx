@@ -115,9 +115,15 @@ export default function PreviewScreen() {
 
       hasJoinedRef.current = true;
 
+      // A token-only join has no room name, and an empty path segment
+      // matches no route.
       router.replace({
         pathname: '/room/[roomName]',
-        params: { roomName: roomName ?? '', userName: displayName, roomType },
+        params: {
+          roomName: roomName || 'Room',
+          userName: displayName,
+          roomType,
+        },
       });
     } catch (err) {
       console.error('Failed to join room:', err);
