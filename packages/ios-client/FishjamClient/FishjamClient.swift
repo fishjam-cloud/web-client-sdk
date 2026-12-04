@@ -272,31 +272,39 @@ extension FishjamClient {
         audioLevel(await session.statistics(trackId: trackId))
     }
 
+    /// Sets the outgoing limit for `trackId`.
+    /// Throws `BandwidthException` when the track is missing, or a layer list is
+    /// passed for a track that sends one encoding.
     public func setTrackBandwidth(trackId: String, limit: BandwidthLimit) throws {
         let (code, response) = call(.setTrackBandwidth(limit.protoRequest(trackId: trackId)))
-        guard code == 0 else {
-            throw MediaErrorMessage(response.error.message)
+        if code != 0 {
+            throw bandwidthException(response.error)
         }
     }
 
+    /// Sets one simulcast layer's limit for `trackId`.
+    /// Throws `BandwidthException` when the track is missing or `variant` is not a simulcast layer.
     public func setEncodingBandwidth(trackId: String, variant: Variant, kbps: Int) throws {
         var request = Fishjam_Sdk_SetEncodingBandwidth()
         request.trackID = trackId
         request.variant = variant.proto
         request.kbps = kbps > 0 ? UInt32(min(kbps, Int(UInt32.max))) : 0
         let (code, response) = call(.setEncodingBandwidth(request))
-        guard code == 0 else {
-            throw MediaErrorMessage(response.error.message)
+        if code != 0 {
+            throw bandwidthException(response.error)
         }
     }
 
-    public func setReceivedQuality(trackId: String, variant: Variant) throws {
+    /// Asks the server to send `variant` for the remote track `trackId`.
+    /// A missing track, a track that is not simulcast, or a variant the server
+    /// is not sending is logged and ignored.
+    public func setReceivedQuality(trackId: String, variant: Variant) {
         var request = Fishjam_Sdk_SetTargetTrackVariant()
         request.trackID = trackId
         request.variant = variant.proto
         let (code, response) = call(.setTargetTrackVariant(request))
-        guard code == 0 else {
-            throw MediaErrorMessage(response.error.message)
+        if code != 0 {
+            NSLog("setReceivedQuality ignored: \(response.error.message)")
         }
     }
 
@@ -574,6 +582,19 @@ private struct StatusWaiter {
     let matches: (PeerStatus) -> Bool
     let isStale: () -> Bool
     let continuation: CheckedContinuation<Void, Never>
+}
+
+private func bandwidthException(_ error: Fishjam_Sdk_Error) -> Error {
+    let reason: BandwidthErrorReason? = switch error.bandwidthErrorReason {
+    case .trackNotFound: .trackNotFound
+    case .singleLimitExpected: .singleLimitExpected
+    case .notASimulcastVariant: .notASimulcastVariant
+    default: nil
+    }
+    if let reason {
+        return BandwidthException(reason: reason, message: error.message)
+    }
+    return MediaErrorMessage(error.message)
 }
 
 private struct MediaErrorMessage: LocalizedError {

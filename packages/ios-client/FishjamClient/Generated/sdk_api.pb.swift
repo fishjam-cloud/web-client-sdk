@@ -160,6 +160,49 @@ nonisolated enum Fishjam_Sdk_JoinErrorReason: SwiftProtobuf.Enum, Swift.CaseIter
 
 }
 
+/// Why set_track_bandwidth or set_encoding_bandwidth failed.
+nonisolated enum Fishjam_Sdk_BandwidthErrorReason: SwiftProtobuf.Enum, Swift.CaseIterable {
+  typealias RawValue = Int
+  case unspecified // = 0
+  case trackNotFound // = 1
+  case singleLimitExpected // = 2
+  case notASimulcastVariant // = 3
+  case UNRECOGNIZED(Int)
+
+  init() {
+    self = .unspecified
+  }
+
+  init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .trackNotFound
+    case 2: self = .singleLimitExpected
+    case 3: self = .notASimulcastVariant
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .trackNotFound: return 1
+    case .singleLimitExpected: return 2
+    case .notASimulcastVariant: return 3
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  static let allCases: [Fishjam_Sdk_BandwidthErrorReason] = [
+    .unspecified,
+    .trackNotFound,
+    .singleLimitExpected,
+    .notASimulcastVariant,
+  ]
+
+}
+
 nonisolated enum Fishjam_Sdk_TrackKind: SwiftProtobuf.Enum, Swift.CaseIterable {
   typealias RawValue = Int
   case unspecified // = 0
@@ -1133,6 +1176,8 @@ nonisolated struct Fishjam_Sdk_Error: Sendable {
 
   var joinErrorReason: Fishjam_Sdk_JoinErrorReason = .unspecified
 
+  var bandwidthErrorReason: Fishjam_Sdk_BandwidthErrorReason = .unspecified
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
@@ -1850,6 +1895,10 @@ nonisolated extension Fishjam_Sdk_AuthErrorReason: SwiftProtobuf._ProtoNameProvi
 
 nonisolated extension Fishjam_Sdk_JoinErrorReason: SwiftProtobuf._ProtoNameProviding {
   static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0JOIN_ERROR_REASON_UNSPECIFIED\0\u{1}JOIN_ERROR_REASON_REACHED_PEERS_LIMIT\0\u{1}JOIN_ERROR_REASON_ROOM_NOT_FOUND\0\u{1}JOIN_ERROR_REASON_NODE_NOT_FOUND\0\u{1}JOIN_ERROR_REASON_INVALID_SDK_VERSION\0\u{1}JOIN_ERROR_REASON_SOCKET_CLOSED\0")
+}
+
+nonisolated extension Fishjam_Sdk_BandwidthErrorReason: SwiftProtobuf._ProtoNameProviding {
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0BANDWIDTH_ERROR_REASON_UNSPECIFIED\0\u{1}BANDWIDTH_ERROR_REASON_TRACK_NOT_FOUND\0\u{1}BANDWIDTH_ERROR_REASON_SINGLE_LIMIT_EXPECTED\0\u{1}BANDWIDTH_ERROR_REASON_NOT_A_SIMULCAST_VARIANT\0")
 }
 
 nonisolated extension Fishjam_Sdk_TrackKind: SwiftProtobuf._ProtoNameProviding {
@@ -3147,7 +3196,7 @@ nonisolated extension Fishjam_Sdk_Empty: SwiftProtobuf.Message, SwiftProtobuf._M
 
 nonisolated extension Fishjam_Sdk_Error: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".Error"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}message\0\u{3}auth_reason\0\u{3}join_reason\0\u{3}auth_error_reason\0\u{3}join_error_reason\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}message\0\u{3}auth_reason\0\u{3}join_reason\0\u{3}auth_error_reason\0\u{3}join_error_reason\0\u{3}bandwidth_error_reason\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3160,6 +3209,7 @@ nonisolated extension Fishjam_Sdk_Error: SwiftProtobuf.Message, SwiftProtobuf._M
       case 3: try { try decoder.decodeSingularStringField(value: &self.joinReason) }()
       case 4: try { try decoder.decodeSingularEnumField(value: &self.authErrorReason) }()
       case 5: try { try decoder.decodeSingularEnumField(value: &self.joinErrorReason) }()
+      case 6: try { try decoder.decodeSingularEnumField(value: &self.bandwidthErrorReason) }()
       default: break
       }
     }
@@ -3181,6 +3231,9 @@ nonisolated extension Fishjam_Sdk_Error: SwiftProtobuf.Message, SwiftProtobuf._M
     if self.joinErrorReason != .unspecified {
       try visitor.visitSingularEnumField(value: self.joinErrorReason, fieldNumber: 5)
     }
+    if self.bandwidthErrorReason != .unspecified {
+      try visitor.visitSingularEnumField(value: self.bandwidthErrorReason, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3190,6 +3243,7 @@ nonisolated extension Fishjam_Sdk_Error: SwiftProtobuf.Message, SwiftProtobuf._M
     if lhs.joinReason != rhs.joinReason {return false}
     if lhs.authErrorReason != rhs.authErrorReason {return false}
     if lhs.joinErrorReason != rhs.joinErrorReason {return false}
+    if lhs.bandwidthErrorReason != rhs.bandwidthErrorReason {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
