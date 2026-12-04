@@ -713,7 +713,7 @@ extension CallKit: CXProviderDelegate {
             try rtcSession.setCategory(
                 .playAndRecord,
                 mode: .voiceChat,
-                options: [.defaultToSpeaker, .allowBluetoothHFP]
+                options: [.allowBluetoothHFP]
             )
         } catch {
             NSLog("Fishjam call audio category failed: %@", error.localizedDescription)
@@ -725,15 +725,6 @@ extension CallKit: CXProviderDelegate {
         rtcSession.isAudioEnabled = false
         rtcSession.isAudioEnabled = true
         audioGate.setActive(true)
-        // CallKit puts an audio call on the earpiece. The conference path uses the
-        // loudspeaker, so a call is silent while the phone lies on a table. Use the
-        // loudspeaker when the route is still the earpiece.
-        rtcSession.lockForConfiguration()
-        let earpiece = rtcSession.currentRoute.outputs.allSatisfy { $0.portType == .builtInReceiver }
-        if earpiece {
-            try? rtcSession.overrideOutputAudioPort(.speaker)
-        }
-        rtcSession.unlockForConfiguration()
         if currentCallUUID != nil, isDialing {
             Dialtone.shared.play()
         }
