@@ -1,6 +1,6 @@
 // Copied from react-native-webrtc (MIT, Copyright (c) 2017-present React Native WebRTC Community).
 // Changed: package name, and the androidx.annotation.Nullable markers were removed.
-package io.fishjam.client.webrtcutils;
+package io.fishjam.client;
 
 
 import org.webrtc.EglBase;
@@ -20,7 +20,7 @@ import java.util.List;
  * - In hardware: H.264 (high, baseline)
  * - In software: VP8, VP9, AV1
  */
-public class H264AndSoftwareVideoEncoderFactory implements VideoEncoderFactory {
+class H264AndSoftwareVideoEncoderFactory implements VideoEncoderFactory {
     private final VideoEncoderFactory hardwareVideoEncoderFactory;
     private final VideoEncoderFactory softwareVideoEncoderFactory;
 

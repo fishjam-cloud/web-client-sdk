@@ -1,6 +1,6 @@
 // Copied from react-native-webrtc (MIT, Copyright (c) 2017-present React Native WebRTC Community).
 // Changed: package name, and the androidx.annotation.Nullable markers were removed.
-package io.fishjam.client.webrtcutils;
+package io.fishjam.client;
 
 
 import org.webrtc.SoftwareVideoDecoderFactory;
@@ -13,7 +13,7 @@ import org.webrtc.VideoDecoderFactory;
  * cannot be instantiated before the PeerConnectionFactory has been initialized because it
  * relies on JNI. This proxy factory lazy initializes it.
  */
-public class SoftwareVideoDecoderFactoryProxy implements VideoDecoderFactory {
+class SoftwareVideoDecoderFactoryProxy implements VideoDecoderFactory {
     private VideoDecoderFactory factory;
 
     private synchronized VideoDecoderFactory getFactory() {
