@@ -25,6 +25,15 @@ extension View {
     }
 }
 
+extension View {
+    /// Makes the video tile one element in the accessibility tree, so a test can find it.
+    func videoTileAccessibility(label: String, identifier: String) -> some View {
+        accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityIdentifier(identifier)
+    }
+}
+
 final class DeviceSetup {
     var requestedPermissions = false
     var devicesReady = false
@@ -36,7 +45,8 @@ func prepareDevices(
     client: FishjamClient,
     setup: DeviceSetup,
     notice: Binding<String>,
-    permissionsDenied: Binding<Bool>
+    permissionsDenied: Binding<Bool>,
+    initStatus: Binding<String>
 ) async -> VideoTrack? {
     if setup.devicesReady || setup.preparing { return nil }
     // A VoIP call uses the same shared audio session. Starting the room microphone
@@ -55,17 +65,38 @@ func prepareDevices(
     }
     guard camera == .granted, microphone == .granted else {
         notice.wrappedValue = "Permissions denied. Please grant camera and microphone access in settings."
+        initStatus.wrappedValue = "permission denied"
         permissionsDenied.wrappedValue = true
         return nil
     }
     notice.wrappedValue = "Initializing camera..."
     permissionsDenied.wrappedValue = false
-    _ = await client.initializeDevices(enableVideo: true, enableAudio: true)
+    let result = await client.initializeDevices(enableVideo: true, enableAudio: true)
+    if let text = initStatusText(result) {
+        initStatus.wrappedValue = text
+    }
     setup.devicesReady = true
     if notice.wrappedValue == "Initializing camera..." {
         notice.wrappedValue = ""
     }
     return try? await client.startCamera()
+}
+
+private func deviceStatusText(_ name: String, _ error: DeviceError?) -> String {
+    switch error {
+    case nil: return "\(name) ok"
+    case .notAllowed: return "\(name) permission denied"
+    case .notFound: return "\(name) not found"
+    case .unknown: return "\(name) failed"
+    }
+}
+
+/// Text for the init-status element, or nil when the devices were already set up before.
+func initStatusText(_ result: InitializeDevicesResult) -> String? {
+    if result.status == .alreadyInitialized { return nil }
+    let camera = deviceStatusText("camera", result.errors?.video)
+    let microphone = deviceStatusText("microphone", result.errors?.audio)
+    return "\(camera), \(microphone)"
 }
 
 func setCamera(client: FishjamClient, notice: Binding<String>, video: Binding<VideoTrack?>) async {
