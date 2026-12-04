@@ -50,13 +50,16 @@ internal fun videoDisplayRect(
 /**
  * Draws [track]. [mirror] flips it horizontally, which is usual for the local camera.
  * [objectFit] chooses [ObjectFit.Contain] or [ObjectFit.Cover].
+ * [contentDescription] is read by accessibility services and UI tests. The video is a native view, so a Compose
+ * `semantics` modifier on [modifier] does not reach it.
  */
 @Composable
 fun VideoView(
     track: VideoTrack,
     modifier: Modifier = Modifier,
     mirror: Boolean = false,
-    objectFit: ObjectFit = ObjectFit.Cover
+    objectFit: ObjectFit = ObjectFit.Cover,
+    contentDescription: String? = null
 ) {
     AndroidView(
         factory = { context ->
@@ -66,6 +69,7 @@ fun VideoView(
         update = { view ->
             view.setMirror(mirror)
             view.setObjectFit(objectFit)
+            view.contentDescription = contentDescription
             view.setTrack(track)
         },
         onRelease = { view -> view.releaseView() }
