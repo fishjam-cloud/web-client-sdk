@@ -16,12 +16,12 @@ final class TrackTypeErrorTests: XCTestCase {
     }
 
     func testConnectedAudioOnlyRejectsBeforeTheCameraOpens() {
-        XCTAssertEqual(cameraStart(connected: true, audioOnly: true), .rejectVideo)
+        XCTAssertTrue(rejectsVideo(connected: true, audioOnly: true))
     }
 
     func testNotConnectedOpensTheCameraAndPublishesInTheBackground() {
-        XCTAssertEqual(cameraStart(connected: false, audioOnly: true), .openAndPublish)
-        XCTAssertEqual(cameraStart(connected: true, audioOnly: false), .openAndPublish)
-        XCTAssertEqual(cameraStart(connected: false, audioOnly: false), .openAndPublish)
+        XCTAssertFalse(rejectsVideo(connected: false, audioOnly: true))
+        XCTAssertFalse(rejectsVideo(connected: true, audioOnly: false))
+        XCTAssertFalse(rejectsVideo(connected: false, audioOnly: false))
     }
 }
