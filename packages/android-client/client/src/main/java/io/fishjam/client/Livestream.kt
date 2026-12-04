@@ -217,25 +217,34 @@ class LivestreamViewer(
     }
 
     private suspend fun negotiate(target: Session, url: String) {
-        val connection = checkNotNull(target.connection)
-        val receiveOnly = RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY)
-        connection.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO, receiveOnly)
-        connection.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO, receiveOnly)
+        try {
+            val connection = checkNotNull(target.connection)
+            val receiveOnly = RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY)
+            connection.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO, receiveOnly)
+            connection.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO, receiveOnly)
 
-        connection.setLocalDescriptionAwait(connection.createOfferAwait())
-        if (connection.iceGatheringState() == PeerConnection.IceGatheringState.COMPLETE) {
-            target.gathered.complete(Unit)
+            connection.setLocalDescriptionAwait(connection.createOfferAwait())
+            if (connection.iceGatheringState() == PeerConnection.IceGatheringState.COMPLETE) {
+                target.gathered.complete(Unit)
+            }
+            val completed = withTimeoutOrNull(ICE_GATHERING_TIMEOUT_MS) { target.gathered.await() }
+            if (completed == null) log("ICE gathering did not finish in time; sending the candidates found so far")
+            val offer =
+                connection.localDescription?.description
+                    ?: throw LivestreamException(LivestreamError.UnknownError)
+
+            val answer = withContext(Dispatchers.IO) { signaling.postOffer(url, target.token, offer) }
+            target.resource = answer.resource
+            if (target.stopped.get()) {
+                withContext(Dispatchers.IO) { signaling.delete(answer.resource, target.token) }
+                target.resource = null
+                throw CancellationException("The livestream was disconnected while connecting.")
+            }
+            connection.setRemoteDescriptionAwait(SessionDescription(SessionDescription.Type.ANSWER, answer.sdp))
+            withTimeout(FIRST_TRACK_TIMEOUT_MS) { target.firstTrack.await() }
+        } finally {
+            target.negotiationFinished.complete(Unit)
         }
-        val completed = withTimeoutOrNull(ICE_GATHERING_TIMEOUT_MS) { target.gathered.await() }
-        if (completed == null) log("ICE gathering did not finish in time; sending the candidates found so far")
-        val offer =
-            connection.localDescription?.description
-                ?: throw LivestreamException(LivestreamError.UnknownError)
-
-        val answer = withContext(Dispatchers.IO) { signaling.postOffer(url, target.token, offer) }
-        target.resource = answer.resource
-        connection.setRemoteDescriptionAwait(SessionDescription(SessionDescription.Type.ANSWER, answer.sdp))
-        withTimeout(FIRST_TRACK_TIMEOUT_MS) { target.firstTrack.await() }
     }
 
     /** A [disconnect] while connecting is not an error: it cancels the call instead. */
@@ -265,6 +274,9 @@ class LivestreamViewer(
         target.gathered.complete(Unit)
         val job =
             scope.launch {
+                // Close only after negotiate() has left the connection. Closing during
+                // setRemoteDescription crashes.
+                target.negotiationFinished.await()
                 target.resource?.let { signaling.delete(it, target.token) }
                 target.connection?.close()
                 target.connection?.dispose()
@@ -275,6 +287,7 @@ class LivestreamViewer(
     private inner class Session(val token: String?) {
         val firstTrack = CompletableDeferred<Unit>()
         val gathered = CompletableDeferred<Unit>()
+        val negotiationFinished = CompletableDeferred<Unit>()
         val stopped = AtomicBoolean(false)
 
         @Volatile
