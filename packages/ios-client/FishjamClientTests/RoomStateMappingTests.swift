@@ -19,8 +19,8 @@ final class RoomStateMappingTests: XCTestCase {
         let room = makeRoomState(proto)
 
         XCTAssertEqual(room.localPeer?.id, "local")
-        let peer = room.localPeer?.metadata?.peer as? [String: Any]
-        XCTAssertEqual(peer?["name"] as? String, "me")
+        let peer = jsonObject(room.localPeer?.metadata?.peer)
+        XCTAssertEqual(peer?["name"], .string("me"))
         XCTAssertNil(room.localPeer?.metadata?.server)
         XCTAssertEqual(room.localPeer?.microphoneTrack?.metadata?.type, "microphone")
         XCTAssertEqual(room.localPeer?.microphoneTrack?.metadata?.paused, false)
@@ -104,15 +104,35 @@ final class RoomStateMappingTests: XCTestCase {
         proto.remotePeers = [raw, blank]
 
         let room = makeRoomState(proto)
-        let peer = room.localPeer?.metadata?.peer as? [String: Any]
-        let server = room.localPeer?.metadata?.server as? [String: Any]
-        XCTAssertEqual(peer?["name"] as? String, "me")
-        XCTAssertEqual(server?["role"] as? String, "host")
+        let peer = jsonObject(room.localPeer?.metadata?.peer)
+        let server = jsonObject(room.localPeer?.metadata?.server)
+        XCTAssertEqual(peer?["name"], .string("me"))
+        XCTAssertEqual(server?["role"], .string("host"))
 
-        let rawPeer = room.remotePeers[0].metadata?.peer as? [String: Any]
-        XCTAssertEqual(rawPeer?["name"] as? String, "raw")
+        let rawPeer = jsonObject(room.remotePeers[0].metadata?.peer)
+        XCTAssertEqual(rawPeer?["name"], .string("raw"))
         XCTAssertNil(room.remotePeers[0].metadata?.server)
         XCTAssertNil(room.remotePeers[1].metadata)
+    }
+
+    func testJSONValueRoundTrip() throws {
+        let value = JSONValue.object([
+            "name": .string("me"),
+            "n": .number(1),
+            "ok": .bool(true),
+            "gone": .null,
+            "list": .array([.string("a")])
+        ])
+        let data = try JSONEncoder().encode(value)
+        XCTAssertEqual(try JSONDecoder().decode(JSONValue.self, from: data), value)
+        XCTAssertThrowsError(try JSONEncoder().encode(JSONValue.number(.nan)))
+    }
+
+    private func jsonObject(_ value: JSONValue?) -> [String: JSONValue]? {
+        if case .object(let object) = value {
+            return object
+        }
+        return nil
     }
 
     private func track(_ id: String, _ type: Fishjam_Sdk_TrackType) -> Fishjam_Sdk_TrackState {
