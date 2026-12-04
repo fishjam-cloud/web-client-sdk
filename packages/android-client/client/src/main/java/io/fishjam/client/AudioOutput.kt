@@ -4,12 +4,17 @@ import android.media.AudioDeviceInfo
 
 /** One audio output device. [id] is the value passed to [FishjamClient.selectAudioOutput]. */
 data class AudioDevice(
+    /** Normalized device category. */
     val type: AudioDeviceType,
+    /** Platform-specific device type string, such as `builtInSpeaker`. */
     val nativeType: String,
+    /** Human-readable device name. */
     val name: String,
+    /** Unique device identifier. */
     val id: String
 )
 
+/** Normalized audio device categories. The same names are used on iOS. */
 enum class AudioDeviceType {
     Earpiece,
     Speaker,
@@ -24,15 +29,28 @@ enum class AudioDeviceType {
     Unknown
 }
 
+/**
+ * Why [FishjamClient.selectAudioOutput] failed.
+ * [Superseded] means a newer call replaced this one, and callers can ignore it.
+ */
 enum class AudioOutputErrorCode {
+    /** Invalid device id, the device is unavailable, or `AudioManager` failed. */
     Select,
+
+    /** A newer [FishjamClient.selectAudioOutput] started before this one finished. */
     Superseded,
+
+    /** The system did not confirm the route within 3000 ms. */
     Timeout,
+
+    /** Observing stopped before the route change finished. */
     Cancelled,
-    Invalid,
+
+    /** Not thrown by [FishjamClient.selectAudioOutput]. */
     Override
 }
 
+/** Failure from [FishjamClient.selectAudioOutput]. [code] says which case happened. */
 class AudioOutputException(
     val code: AudioOutputErrorCode,
     message: String
