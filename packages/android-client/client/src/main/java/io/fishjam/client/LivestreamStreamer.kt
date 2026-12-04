@@ -1,6 +1,5 @@
 package io.fishjam.client
 
-import android.util.Log
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
@@ -39,8 +38,12 @@ private const val STREAMER_TAG = "FishjamLivestream"
  */
 class LivestreamStreamer(
     private val client: FishjamClient,
-    private val debug: Boolean = false
+    debug: Boolean = false
 ) : AutoCloseable {
+    init {
+        FishjamLog.enabled = debug
+    }
+
     private val whipUrl = livestreamWhipUrl(client.fishjamId)
     private val signaling = WebRtcHttpSignaling(errorForStatus = ::livestreamPublishErrorForStatus)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -108,7 +111,7 @@ class LivestreamStreamer(
                     if (continuation.isActive) continuation.resume(report.toRtcStats())
                 }
             } catch (error: RuntimeException) {
-                Log.e(STREAMER_TAG, "getStats failed", error)
+                FishjamLog.e(STREAMER_TAG, "getStats failed", error)
                 if (continuation.isActive) continuation.resume(emptyList())
             }
         }
@@ -125,7 +128,7 @@ class LivestreamStreamer(
     }
 
     private fun log(message: String) {
-        if (debug) Log.d(STREAMER_TAG, message)
+        FishjamLog.d(STREAMER_TAG, message)
     }
 
     private suspend fun openSession(token: String): Session {

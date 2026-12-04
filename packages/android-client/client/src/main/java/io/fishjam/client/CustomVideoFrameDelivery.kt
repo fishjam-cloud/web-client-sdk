@@ -3,7 +3,6 @@ package io.fishjam.client
 import android.graphics.Matrix
 import android.os.Handler
 import android.os.SystemClock
-import android.util.Log
 import java.util.concurrent.ConcurrentHashMap
 import org.webrtc.SurfaceTextureHelper
 import org.webrtc.TextureBufferImpl
@@ -57,12 +56,12 @@ internal class CustomVideoFrameDelivery(
     fun pushFrame(bufferIndex: Int, fenceFd: Int, timestampNs: Long, rotation: Int) {
         val buffers = poolBuffers
         if (buffers == null) {
-            Log.w(TAG, "pushFrame on a forwarding track")
+            FishjamLog.w(TAG, "pushFrame on a forwarding track")
             closeFd(fenceFd)
             return
         }
         if (bufferIndex !in buffers.indices) {
-            Log.w(TAG, "pushFrame index $bufferIndex is out of range")
+            FishjamLog.w(TAG, "pushFrame index $bufferIndex is out of range")
             closeFd(fenceFd)
             return
         }
@@ -77,7 +76,7 @@ internal class CustomVideoFrameDelivery(
                 try {
                     deliverPooled(buffers[bufferIndex], bufferIndex, ownedFd, frameGeneration, timestampNs, rotation)
                 } catch (error: Throwable) {
-                    Log.e(TAG, "pushFrame failed for index $bufferIndex", error)
+                    FishjamLog.e(TAG, "pushFrame failed for index $bufferIndex", error)
                 } finally {
                     closeFd(ownedFd[0])
                     finishInFlight()
@@ -103,7 +102,7 @@ internal class CustomVideoFrameDelivery(
                 try {
                     deliverExternal(owned, frameGeneration, timestampNs, rotation)
                 } catch (error: Throwable) {
-                    Log.e(TAG, "forwardFrame failed", error)
+                    FishjamLog.e(TAG, "forwardFrame failed", error)
                 } finally {
                     if (owned[0] != 0L) releaseForwarded(owned[0])
                     finishInFlight()
@@ -124,7 +123,7 @@ internal class CustomVideoFrameDelivery(
             while (inFlightCount > 0) {
                 val remaining = deadline - SystemClock.uptimeMillis()
                 if (remaining <= 0) {
-                    Log.w(TAG, "Timed out waiting for custom video frames to finish")
+                    FishjamLog.w(TAG, "Timed out waiting for custom video frames to finish")
                     break
                 }
                 try {
@@ -168,7 +167,7 @@ internal class CustomVideoFrameDelivery(
                 Thread.currentThread().interrupt()
             }
         }
-        if (!finished[0]) Log.w(TAG, "Timed out releasing custom video GL resources")
+        if (!finished[0]) FishjamLog.w(TAG, "Timed out releasing custom video GL resources")
         surfaceTextureHelper.dispose()
         for (handle in outstandingForwarded.keys) {
             val count = outstandingForwarded.remove(handle) ?: continue
@@ -189,7 +188,7 @@ internal class CustomVideoFrameDelivery(
         if (textureId == 0) {
             val imported = CustomVideoNative.importToTexture(buffer)
             if (imported == null || imported.size != 2 || imported[1] == 0L) {
-                Log.e(TAG, "Could not import pool buffer $bufferIndex")
+                FishjamLog.e(TAG, "Could not import pool buffer $bufferIndex")
                 return
             }
             cachedEglImages[bufferIndex] = imported[0]
@@ -199,7 +198,7 @@ internal class CustomVideoFrameDelivery(
         val fenceFd = ownedFd[0]
         ownedFd[0] = -1
         if (!CustomVideoNative.waitSyncFd(fenceFd)) {
-            Log.w(TAG, "Custom video fence wait failed")
+            FishjamLog.w(TAG, "Custom video fence wait failed")
             return
         }
         if (!shouldDeliver(frameGeneration)) return
@@ -211,12 +210,12 @@ internal class CustomVideoFrameDelivery(
         if (!shouldDeliver(frameGeneration)) return
         val dimensions = CustomVideoNative.describe(handle)
         if (dimensions == null || dimensions.size != 2 || dimensions[0] <= 0 || dimensions[1] <= 0) {
-            Log.e(TAG, "Could not read the forwarded buffer size")
+            FishjamLog.e(TAG, "Could not read the forwarded buffer size")
             return
         }
         val imported = CustomVideoNative.importHandleToTexture(handle)
         if (imported == null) {
-            Log.e(TAG, "Could not import the forwarded buffer")
+            FishjamLog.e(TAG, "Could not import the forwarded buffer")
             return
         }
         if (!shouldDeliver(frameGeneration)) {

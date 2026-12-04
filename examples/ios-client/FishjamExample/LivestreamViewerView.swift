@@ -2,7 +2,7 @@ import FishjamClient
 import SwiftUI
 
 struct LivestreamViewerView: View {
-    @StateObject private var viewer = LivestreamViewer(fishjamId: FishjamConfig.fishjamId)
+    @StateObject private var viewer = LivestreamViewer(fishjamId: FishjamConfig.fishjamId, debug: true)
     @State private var roomName = "testtest"
     @State private var streamId = ""
     @State private var notice = ""

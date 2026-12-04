@@ -1,7 +1,5 @@
 package io.fishjam.client
 
-import android.util.Log
-
 /** The track a middleware made for one input, and the cleanup for it. */
 internal class MiddlewareOutput<T : Any>(val track: T, val onClear: (() -> Unit)?)
 
@@ -57,7 +55,7 @@ internal class CameraTrackMiddleware<T : Any> {
         try {
             onClear()
         } catch (error: Exception) {
-            Log.w(TAG, "Camera middleware cleanup failed", error)
+            FishjamLog.w(TAG, "Camera middleware cleanup failed", error)
         }
     }
 

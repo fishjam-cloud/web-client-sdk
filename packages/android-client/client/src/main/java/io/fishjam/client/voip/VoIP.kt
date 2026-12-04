@@ -3,9 +3,9 @@ package io.fishjam.client.voip
 import android.content.Context
 import android.os.Build
 import android.telecom.DisconnectCause
-import android.util.Log
 import androidx.annotation.RequiresApi
 import com.google.firebase.installations.FirebaseInstallations
+import io.fishjam.client.FishjamLog
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -251,7 +251,7 @@ object VoIP {
                     }
 
                     override fun onFailed(reason: String) {
-                        Log.w(TAG, "Telecom failed: $reason")
+                        FishjamLog.w(TAG, "Telecom failed: $reason")
                         handleEnded(CallEndedReason.Failed, fromNative = true)
                     }
 
@@ -286,22 +286,22 @@ object VoIP {
                 if (task.isSuccessful) {
                     task.result?.let { VoIPMessagingService.handleNewToken(it) }
                 } else {
-                    Log.w(TAG, "Firebase installation id unavailable", task.exception)
+                    FishjamLog.w(TAG, "Firebase installation id unavailable", task.exception)
                 }
             }
         } catch (error: IllegalStateException) {
-            Log.w(TAG, "Firebase is not initialized. Add google-services.json and rebuild.", error)
+            FishjamLog.w(TAG, "Firebase is not initialized. Add google-services.json and rebuild.", error)
         }
     }
 
     fun startCall(to: String, roomName: String, isVideo: Boolean = false) {
         val ctx = appContext
         if (ctx == null) {
-            Log.e(TAG, "VoIP.attach(context) must be called before startCall")
+            FishjamLog.e(TAG, "VoIP.attach(context) must be called before startCall")
             return
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            Log.e(TAG, "Outgoing Telecom calls require Android 8+")
+            FishjamLog.e(TAG, "Outgoing Telecom calls require Android 8+")
             return
         }
         val call =
