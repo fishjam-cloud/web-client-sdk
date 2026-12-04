@@ -8,43 +8,14 @@ extension MediaSession {
         // Each activation is counted by RTCAudioSession. A second call with no matching
         // deactivation leaves the session on, so skip it while this one is already active.
         guard !audioActive else { return }
-        #if targetEnvironment(simulator)
-        // The simulator voice-processing audio unit aborts inside AudioUnitInitialize.
-        #else
-        let session = RTCAudioSession.sharedInstance()
-        session.lockForConfiguration()
-        do {
-            try session.setCategory(
-                AVAudioSession.Category.playAndRecord,
-                mode: .voiceChat,
-                    // No .defaultToSpeaker: the call starts on the earpiece, and .none returns there.
-                    options: [.allowBluetoothHFP]
-            )
-            try session.setActive(true)
-        } catch {
-            NSLog("Fishjam audio session failed: %@", error.localizedDescription)
-        }
-        session.unlockForConfiguration()
-        session.isAudioEnabled = true
+        PlaybackAudioSession.shared.add(.room)
         audioActive = true
-        #endif
     }
 
     func disableAudio() {
         guard audioActive else { return }
         audioActive = false
-        #if targetEnvironment(simulator)
-        #else
-        let session = RTCAudioSession.sharedInstance()
-        session.lockForConfiguration()
-        session.isAudioEnabled = false
-        do {
-            try session.setActive(false)
-        } catch {
-            NSLog("Fishjam audio session failed: %@", error.localizedDescription)
-        }
-        session.unlockForConfiguration()
-        #endif
+        PlaybackAudioSession.shared.remove(.room)
     }
 
     func cameraDevices() -> [CameraDevice] {
