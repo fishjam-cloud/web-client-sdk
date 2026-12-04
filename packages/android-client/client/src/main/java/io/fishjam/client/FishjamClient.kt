@@ -41,6 +41,8 @@ import uniffi.fishjam_core.decodeDataMessage
 import uniffi.fishjam_core.installLogger
 
 /**
+ * Connects to one Fishjam room, publishes local media, and exposes the room to the app.
+ *
  * @param reconnect How to reconnect after the connection to the room is lost.
  * Reconnection is on by default; pass `ReconnectConfig(enabled = false)` to turn it off.
  */
@@ -54,6 +56,8 @@ class FishjamClient(
 ) : AutoCloseable {
     private val appContext = context.applicationContext
     private val _peerStatus = MutableStateFlow<PeerStatus>(PeerStatus.Idle)
+
+    /** Idle, connecting, connected, or the error that stopped the join. */
     val peerStatus: StateFlow<PeerStatus> = _peerStatus.asStateFlow()
 
     private val _reconnectionStatus = MutableStateFlow(ReconnectionStatus.Idle)
@@ -62,16 +66,32 @@ class FishjamClient(
     val reconnectionStatus: StateFlow<ReconnectionStatus> = _reconnectionStatus.asStateFlow()
 
     private val _roomState = MutableStateFlow(RoomState.Empty)
+
+    /** Local peer and remote peers. [RoomState.Empty] before join and after [leaveRoom]. */
     val roomState: StateFlow<RoomState> = _roomState.asStateFlow()
 
+    /** `true` while the camera is started, including before the peer is connected. */
     val isCameraOn: StateFlow<Boolean> get() = camera.isOn
+
+    /** The camera in use, or null when the camera is off. */
     val currentCamera: StateFlow<CameraDevice?> get() = camera.currentCamera
+
+    /** The middleware applied to the camera track, or null. */
     val currentCameraMiddleware: StateFlow<TrackMiddleware?> get() = camera.middleware
+
+    /** `true` while the microphone is started. */
     val isMicrophoneOn: StateFlow<Boolean> get() = microphone.isOn
+
+    /** `true` while screen sharing is started. */
     val isScreenSharing: StateFlow<Boolean> get() = screenShare.isOn
 
+    /** The last camera failure. Cleared by the next successful start. */
     val cameraDeviceError: StateFlow<DeviceError?> get() = camera.error
+
+    /** The last microphone failure. Cleared by the next successful start. */
     val microphoneDeviceError: StateFlow<DeviceError?> get() = microphone.error
+
+    /** The last screen-share failure. Cleared by the next successful start. */
     val screenShareError: StateFlow<DeviceError?> get() = screenShare.error
 
     private val audioOutput = AudioOutputManager(appContext)
@@ -199,6 +219,7 @@ class FishjamClient(
 
     /**
      * Connects with [peerToken]. Returns when the server accepts the peer.
+     * Throws [JoinRoomException] when auth or join fails, or the socket closes first.
      * [peerMetadata] is metadata available to the other peers.
      */
     suspend fun joinRoom(peerToken: String, peerMetadata: JsonObject = JsonObject(emptyMap())) {
@@ -342,6 +363,7 @@ class FishjamClient(
     }
     private var devicesInitialized = false
 
+    /** Cameras on this device. Call it after the camera permission is granted. */
     fun cameraDevices(): List<CameraDevice> = camera.devices()
 
     /**
@@ -388,8 +410,10 @@ class FishjamClient(
     /** Starts the camera and returns its video track. Returns the running track when the camera is already on. */
     suspend fun startCamera(): VideoTrack = camera.start()
 
+    /** Stops the camera and unpublishes it. */
     suspend fun stopCamera() = camera.stop()
 
+    /** Starts the camera when it is off, and stops it when it is on. */
     suspend fun toggleCamera() = camera.toggle()
 
     /** Checks the camera permission without showing a dialog. */
@@ -419,8 +443,10 @@ class FishjamClient(
      */
     suspend fun startMicrophone(): AudioTrack = microphone.start()
 
+    /** Stops the microphone and unpublishes it. */
     suspend fun stopMicrophone() = microphone.stop()
 
+    /** Starts the microphone when it is off, and stops it when it is on. */
     suspend fun toggleMicrophone() = microphone.toggle()
 
     /**
@@ -430,8 +456,10 @@ class FishjamClient(
      */
     suspend fun startScreenShare(): VideoTrack = screenShare.start()
 
+    /** Stops screen sharing and unpublishes it. */
     suspend fun stopScreenShare() = screenShare.stop()
 
+    /** Starts screen sharing when it is off, and stops it when it is on. */
     suspend fun toggleScreenShare() = screenShare.toggle()
 
     /**

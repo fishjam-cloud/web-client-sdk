@@ -14,9 +14,12 @@ private final class CoreListener: CoreEventListener, @unchecked Sendable {
     }
 }
 
+/// Connects to one Fishjam room, publishes local media, and exposes the room to the app.
 public final class FishjamClient: ObservableObject, @unchecked Sendable {
     let fishjamId: String
+    /// Idle, connecting, connected, or the error that stopped the join.
     @Published public private(set) var peerStatus = PeerStatus.idle
+    /// The local peer and the remote peers. `empty` before join and after `leaveRoom()`.
     @Published public private(set) var roomState = RoomState.empty
     /// Peer id to speaking. Remote peers follow the server. The local peer follows the microphone level.
     @Published public private(set) var voiceActivity: [String: Bool] = [:]
@@ -30,12 +33,19 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
     @Published public internal(set) var dataChannelError: Error?
     var localVadStatus = VadStatus.silence
     var localVoiceTask: Task<Void, Never>?
+    /// `true` while the camera is started, including before the peer is connected.
     public var isCameraOn: Bool { camera.isOn }
+    /// The camera in use, or nil when the camera is off.
     public var currentCamera: CameraDevice? { camera.currentCamera }
+    /// `true` while the microphone is started.
     public var isMicrophoneOn: Bool { microphone.isOn }
+    /// `true` while screen sharing is started.
     public var isScreenSharing: Bool { screenShare.isOn }
+    /// The last camera failure. Cleared by the next successful start.
     public var cameraDeviceError: DeviceError? { camera.deviceError }
+    /// The last microphone failure. Cleared by the next successful start.
     public var microphoneDeviceError: DeviceError? { microphone.deviceError }
+    /// The last screen-share failure. Cleared by the next successful start.
     public var screenShareError: DeviceError? { screenShare.deviceError }
     /// App Group and Broadcast Upload Extension ids. When nil, Info.plist keys
     /// `RTCAppGroupIdentifier` and `RTCScreenSharingExtension` are used.
@@ -186,7 +196,7 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
     }
 
     /// Connects with `peerToken`. Returns when the server accepts the peer.
-    /// Throws when auth or join fails, or the socket closes first.
+    /// Throws `JoinRoomError` when auth or join fails, or the socket closes first.
     /// `peerMetadata` is metadata available to the other peers.
     public func joinRoom(peerToken: String, peerMetadata: [String: JSONValue] = [:]) async throws {
         let metadataJSON = try jsonObjectText(peerMetadata)
@@ -374,6 +384,7 @@ extension FishjamClient {
         eventHub.emit(.localPeerMetadataChanged(metadata: peerMetadata))
     }
 
+    /// Cameras on this device. Call it after the camera permission is granted.
     public func cameraDevices() -> [CameraDevice] {
         camera.devices()
     }
@@ -459,10 +470,12 @@ extension FishjamClient {
         try await camera.start()
     }
 
+    /// Stops the camera and unpublishes it.
     public func stopCamera() async throws {
         try await camera.stop()
     }
 
+    /// Starts the camera when it is off, and stops it when it is on.
     public func toggleCamera() async throws {
         try await camera.toggle()
     }
@@ -472,10 +485,12 @@ extension FishjamClient {
         try await microphone.start()
     }
 
+    /// Stops the microphone and unpublishes it.
     public func stopMicrophone() async throws {
         try await microphone.stop()
     }
 
+    /// Starts the microphone when it is off, and stops it when it is on.
     public func toggleMicrophone() async throws {
         try await microphone.toggle()
     }
