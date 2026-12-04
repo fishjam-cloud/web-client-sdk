@@ -52,7 +52,7 @@ public enum FishjamEvent {
     case localTrackReplaced(trackId: String)
     case localTrackBandwidthSet(trackId: String, limit: BandwidthLimit)
     case localTrackEncodingBandwidthSet(trackId: String, variant: Variant, kbps: Int)
-    case localPeerMetadataChanged(metadata: [String: Any])
+    case localPeerMetadataChanged(metadata: [String: JSONValue])
 }
 
 extension FishjamEvent: @unchecked Sendable {}
