@@ -103,8 +103,6 @@ import io.fishjam.client.RtcStats
 import io.fishjam.client.Variant
 import io.fishjam.client.VideoConfig
 import io.fishjam.client.VideoView
-import io.fishjam.client.inboundVideoBytesReceived
-import io.fishjam.client.receivedKilobitsPerSecond
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.CancellationException
