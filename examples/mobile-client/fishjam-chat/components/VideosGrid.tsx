@@ -248,6 +248,7 @@ export default function VideosGrid({
   return (
     <ScrollView
       contentContainerStyle={styles.contentContainerStyle}
+      contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled">
       {hasAnyPeer ? (
         <View style={styles.grid}>

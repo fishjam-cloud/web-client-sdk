@@ -9,7 +9,6 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, InCallButton, NoCameraView } from '../../components';
 import {
@@ -17,6 +16,7 @@ import {
   reportBackgroundBlurFailure,
 } from '../../utils/backgroundBlur';
 import { useMediaPermissions } from '../../hooks/useMediaPermissions';
+import HeaderSafeArea from '../../components/HeaderSafeArea';
 import { BrandColors } from '../../utils/Colors';
 import { errorMessage } from '../../utils/errorMessage';
 import type { ChatPeerMetadata } from '../../utils/peerName';
@@ -137,7 +137,7 @@ export default function PreviewScreen() {
   ]);
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <HeaderSafeArea style={styles.container}>
       {error && (
         <Text style={styles.errorText} testID="status">
           {error}
@@ -231,7 +231,7 @@ export default function PreviewScreen() {
           />
         )}
       </View>
-    </SafeAreaView>
+    </HeaderSafeArea>
   );
 }
 

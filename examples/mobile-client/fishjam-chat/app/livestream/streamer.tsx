@@ -9,9 +9,9 @@ import {
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '../../components';
+import HeaderSafeArea from '../../components/HeaderSafeArea';
 import { BrandColors } from '../../utils/Colors';
 import { changeFishjamId } from '../../utils/fishjamIdStore';
 
@@ -104,7 +104,7 @@ export default function LivestreamStreamerScreen() {
   }, [disconnect]);
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <HeaderSafeArea style={styles.container}>
       <View style={styles.box}>
         {error && (
           <Text style={styles.errorText} testID="streamer-error">
@@ -151,7 +151,7 @@ export default function LivestreamStreamerScreen() {
               : 'Not streaming'}
         </Text>
       </View>
-    </SafeAreaView>
+    </HeaderSafeArea>
   );
 }
 
