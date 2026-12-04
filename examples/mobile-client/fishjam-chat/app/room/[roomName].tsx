@@ -41,8 +41,15 @@ import { parseRoomType } from '../../utils/roomOptions';
 
 const RECONNECTED_TOAST_MS = 3000;
 
-const isFrontCamera = (label: string | undefined) =>
-  label === undefined || /front|user|facing front/i.test(label);
+// Android labels cameras with bare numbers ("1", "10"), so read `facing`
+// first; react-native-webrtc sets it on every camera but the type omits it.
+const isFrontCamera = (
+  device: { label: string; facing?: string } | null | undefined,
+) => {
+  if (!device) return true;
+  if (device.facing) return device.facing === 'front';
+  return /front|user/i.test(device.label);
+};
 
 function useConnectionToast() {
   const { peerStatus, reconnectionStatus } = useReconnectionStatus();
@@ -196,13 +203,13 @@ export default function RoomScreen() {
     const index = cameraDevices.findIndex(
       (device) => device.deviceId === currentCamera?.deviceId,
     );
-    const front = isFrontCamera(currentCamera?.label);
+    const front = isFrontCamera(currentCamera);
     const rest = [
       ...cameraDevices.slice(index + 1),
       ...cameraDevices.slice(0, Math.max(index, 0)),
     ];
     const next =
-      rest.find((device) => isFrontCamera(device.label) !== front) ?? rest[0];
+      rest.find((device) => isFrontCamera(device) !== front) ?? rest[0];
     if (!next) return;
     setNotice(null);
     try {
@@ -329,7 +336,7 @@ export default function RoomScreen() {
       <VideosGrid
         username={userName ?? 'You'}
         fit={fit}
-        mirrorLocal={isFrontCamera(currentCamera?.label)}
+        mirrorLocal={isFrontCamera(currentCamera)}
         mirrorRemote={mirrorRemote}
         footer={controls}
       />
