@@ -137,9 +137,11 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
         onMain { self.roomEventHandlers.removeValue(forKey: id) }
     }
 
-    public func joinRoom(peerToken: String, peerMetadata: [String: Any] = [:]) async throws {
-        let metadata = try JSONSerialization.data(withJSONObject: peerMetadata)
-        let metadataJSON = String(data: metadata, encoding: .utf8) ?? "{}"
+    /// Connects with `peerToken`. Returns when the server accepts the peer.
+    /// Throws when auth or join fails, or the socket closes first.
+    /// `peerMetadata` is metadata available to the other peers.
+    public func joinRoom(peerToken: String, peerMetadata: [String: JSONValue] = [:]) async throws {
+        let metadataJSON = try jsonObjectText(peerMetadata)
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.main.async {
                 self.joinContinuation = continuation
@@ -251,6 +253,17 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
 }
 
 extension FishjamClient {
+    /// Replaces this peer's metadata. Other peers get a peer update when it changed.
+    public func updatePeerMetadata(_ peerMetadata: [String: JSONValue]) throws {
+        let metadataJSON = try jsonObjectText(peerMetadata)
+        let (code, response) = call(.updatePeerMetadata(Fishjam_Sdk_UpdatePeerMetadata.with {
+            $0.peerMetadataJson = metadataJSON
+        }))
+        guard code == 0 else {
+            throw joinRoomError(of: response.error)
+        }
+    }
+
     public func cameraDevices() -> [CameraDevice] {
         camera.devices()
     }
