@@ -127,6 +127,7 @@ struct JoinView: View {
     @State var showAudioLevels = false
     @StateObject var audioLevels = AudioLevels()
     @State var permissionsDenied = false
+    @State var initStatus = "initializing"
     @State var audioDialog = false
     @State var showCameraLimits = false
     @State var lowKbps = "150"
@@ -150,6 +151,10 @@ struct JoinView: View {
                 if client.peerStatus == .connected {
                     RoomCodec(client: client)
                 }
+                Text(initStatus)
+                    .accessibilityIdentifier("init-status")
+                Text(client.currentCamera.map { $0.front ? "Front" : "Back" } ?? "No camera")
+                    .accessibilityIdentifier("camera-name")
             }
             TextField("Room name", text: $roomName)
                 .exampleTextField(focused: $focusedField, field: .room, identifier: "room")
@@ -209,7 +214,8 @@ struct JoinView: View {
                 client: client,
                 setup: deviceSetup,
                 notice: $notice,
-                permissionsDenied: $permissionsDenied
+                permissionsDenied: $permissionsDenied,
+                initStatus: $initStatus
             ) {
                 localVideo = video
             }
@@ -233,7 +239,8 @@ struct JoinView: View {
                     client: client,
                     setup: deviceSetup,
                     notice: $notice,
-                    permissionsDenied: $permissionsDenied
+                    permissionsDenied: $permissionsDenied,
+                    initStatus: $initStatus
                 ) {
                     localVideo = video
                 }
