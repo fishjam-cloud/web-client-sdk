@@ -384,7 +384,7 @@ fn with_peer_metadata(current: &str, peer_json: &str) -> String {
     serde_json::Value::Object(object).to_string()
 }
 
-const TRACK_TYPE_ERROR_MESSAGE: &str = "Attempted to add video track to audio-only room. Please refer to the docs at https://docs.fishjam.io/audio-calls";
+const TRACK_TYPE_ERROR_MESSAGE: &str = "Attempted to add video track to audio-only room. Please refer to the docs at https://docs.fishjam.io/how-to/backend/audio-only-calls";
 
 fn track_type_error() -> Error {
     Error {
