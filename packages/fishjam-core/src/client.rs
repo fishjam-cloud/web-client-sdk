@@ -13,12 +13,13 @@ use crate::reconnect::{
     classify_network_change, NetworkChange, ReconnectConfig, ReconnectManager, ReconnectOutcome,
 };
 use crate::sdk::{
-    sdk_event, AddIceCandidate, AddSendonlyTransceiver, ClientConfig, ClosePeerConnection,
-    CreateOffer, CreatePeerConnection, Error, IceServer, NegotiationStatus, PeerJoined, PeerLeft,
-    PeerStatus, PeerStatusChanged, PeerUpdated, ReconnectionStatus, ReconnectionStatusChanged,
-    RemoveSendTrack, RoomState, RoomStateChanged, SdkEvent, SdpType, SetLocalDescription,
-    SetRemoteDescription, TrackAdded, TrackKind, TrackMetadata, TrackReady, TrackRemoved,
-    TrackState, TrackUpdated, UpdateRecvonlyTransceivers, UpdateSendEncodings, Variant,
+    sdk_event, AddIceCandidate, AddSendonlyTransceiver, BandwidthErrorReason, ClientConfig,
+    ClosePeerConnection, CreateOffer, CreatePeerConnection, Error, IceServer, NegotiationStatus,
+    PeerJoined, PeerLeft, PeerStatus, PeerStatusChanged, PeerUpdated, ReconnectionStatus,
+    ReconnectionStatusChanged, RemoveSendTrack, RoomState, RoomStateChanged, SdkEvent, SdpType,
+    SetLocalDescription, SetRemoteDescription, TrackAdded, TrackKind, TrackMetadata, TrackReady,
+    TrackRemoved, TrackState, TrackUpdated, UpdateRecvonlyTransceivers, UpdateSendEncodings,
+    Variant,
 };
 use crate::signaling::{
     Scheduler, SignalingSocket, SocketConnector, SocketListener, TokioScheduler,
@@ -407,6 +408,15 @@ fn error(message: &str) -> Error {
         },
         auth_error_reason: auth.map(|reason| reason as i32).unwrap_or(0),
         join_error_reason: join.map(|reason| reason as i32).unwrap_or(0),
+        bandwidth_error_reason: 0,
+    }
+}
+
+fn bandwidth_error(reason: crate::sdk::BandwidthErrorReason, message: impl Into<String>) -> Error {
+    Error {
+        message: message.into(),
+        bandwidth_error_reason: reason as i32,
+        ..Default::default()
     }
 }
 
@@ -1746,12 +1756,15 @@ impl State {
             .iter()
             .position(|track| track.id == track_id)
         else {
-            return Err(error("Cannot find track"));
+            return Err(bandwidth_error(
+                BandwidthErrorReason::TrackNotFound,
+                "Cannot find track",
+            ));
         };
-        if let Err(message) =
+        if let Err(failure) =
             negotiation::apply_track_bandwidth(&mut self.local_tracks[index], single_kbps, layers)
         {
-            return Err(error(&message));
+            return Err(bandwidth_error(failure.reason, failure.message));
         }
         self.publish_bandwidth(index, events);
         Ok(())
@@ -1769,12 +1782,15 @@ impl State {
             .iter()
             .position(|track| track.id == track_id)
         else {
-            return Err(error("Cannot find track"));
+            return Err(bandwidth_error(
+                BandwidthErrorReason::TrackNotFound,
+                "Cannot find track",
+            ));
         };
-        if let Err(message) =
+        if let Err(failure) =
             negotiation::apply_encoding_bandwidth(&mut self.local_tracks[index], variant, kbps)
         {
-            return Err(error(&message));
+            return Err(bandwidth_error(failure.reason, failure.message));
         }
         self.publish_bandwidth(index, events);
         Ok(())

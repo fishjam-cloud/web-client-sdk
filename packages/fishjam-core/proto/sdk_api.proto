@@ -172,12 +172,21 @@ enum JoinErrorReason {
   JOIN_ERROR_REASON_SOCKET_CLOSED = 5;
 }
 
+// Why set_track_bandwidth or set_encoding_bandwidth failed.
+enum BandwidthErrorReason {
+  BANDWIDTH_ERROR_REASON_UNSPECIFIED = 0;
+  BANDWIDTH_ERROR_REASON_TRACK_NOT_FOUND = 1;
+  BANDWIDTH_ERROR_REASON_SINGLE_LIMIT_EXPECTED = 2;
+  BANDWIDTH_ERROR_REASON_NOT_A_SIMULCAST_VARIANT = 3;
+}
+
 message Error {
   string message = 1;
   string auth_reason = 2;
   string join_reason = 3;
   AuthErrorReason auth_error_reason = 4;
   JoinErrorReason join_error_reason = 5;
+  BandwidthErrorReason bandwidth_error_reason = 6;
 }
 
 enum TrackKind {
