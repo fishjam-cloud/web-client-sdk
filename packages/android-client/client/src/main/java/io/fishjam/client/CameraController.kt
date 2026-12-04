@@ -65,6 +65,8 @@ internal class CameraController(
             _error.value = null
         } catch (error: CancellationException) {
             throw error
+        } catch (error: TrackTypeError) {
+            throw error
         } catch (error: Throwable) {
             _error.value = deviceErrorForCameraFailure(error)
             throw error
@@ -134,6 +136,8 @@ internal class CameraController(
             }
         } catch (error: CancellationException) {
             throw error
+        } catch (error: TrackTypeError) {
+            throw error
         } catch (error: Throwable) {
             _error.value ?: deviceErrorForCameraFailure(error)
         }
@@ -143,6 +147,14 @@ internal class CameraController(
         if (_isOn.value) {
             _error.value = null
             return
+        }
+        if (
+            rejectsVideo(
+                connected = host.peerStatus.value == PeerStatus.Connected,
+                audioOnly = host.isAudioOnly()
+            )
+        ) {
+            throw TrackTypeError()
         }
         val epochValue = epoch.incrementAndGet()
         val generation = host.captureGeneration()

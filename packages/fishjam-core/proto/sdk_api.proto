@@ -131,6 +131,8 @@ message SdkEvent {
     TrackUpdated track_updated = 18;
     ReconnectionStatusChanged reconnection_status_changed = 19;
     UpdateSendEncodings update_send_encodings = 20;
+    // Sent when auth succeeds, before the peer is connected.
+    Authenticated authenticated = 21;
   }
 }
 
@@ -180,6 +182,11 @@ enum BandwidthErrorReason {
   BANDWIDTH_ERROR_REASON_NOT_A_SIMULCAST_VARIANT = 3;
 }
 
+enum CallErrorReason {
+  CALL_ERROR_REASON_UNSPECIFIED = 0;
+  CALL_ERROR_REASON_TRACK_TYPE = 1;
+}
+
 message Error {
   string message = 1;
   string auth_reason = 2;
@@ -187,6 +194,12 @@ message Error {
   AuthErrorReason auth_error_reason = 4;
   JoinErrorReason join_error_reason = 5;
   BandwidthErrorReason bandwidth_error_reason = 6;
+  CallErrorReason call_error_reason = 7;
+}
+
+// Room type from the auth message. `audio_only` is true for an audio-only room.
+message Authenticated {
+  bool audio_only = 1;
 }
 
 enum TrackKind {
