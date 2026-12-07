@@ -68,6 +68,42 @@ fn unexpected_loss_schedules_first_attempt_and_emits_reconnecting() {
 }
 
 #[test]
+fn a_retry_announces_reconnecting_before_the_cleared_room() {
+    let h = harness(FISHJAM_ID);
+    join_and_connect(&h, "token", "{}", "local-id");
+    h.events.take();
+
+    h.socket.close("going away");
+
+    let names: Vec<&str> = h
+        .events
+        .take()
+        .into_iter()
+        .map(|event| match event {
+            sdk_event::Content::ReconnectionStatusChanged(changed)
+                if changed.status() == ReconnectionStatus::Reconnecting =>
+            {
+                "reconnecting"
+            }
+            sdk_event::Content::RoomStateChanged(_) => "room",
+            _ => "other",
+        })
+        .collect();
+    let reconnecting = names
+        .iter()
+        .position(|name| *name == "reconnecting")
+        .expect("reconnecting");
+    let room = names
+        .iter()
+        .position(|name| *name == "room")
+        .expect("cleared room");
+    assert!(
+        reconnecting < room,
+        "reconnecting comes before the cleared room, got {names:?}"
+    );
+}
+
+#[test]
 fn adding_a_track_while_retrying_is_refused_instead_of_published() {
     let h = harness(FISHJAM_ID);
     join_and_connect(&h, "token", "{}", "local-id");
