@@ -132,6 +132,15 @@ class FishjamClient(
         roomEventListeners.remove(listener)
     }
 
+    /** WebRTC stats for the connection, or for one track when [trackId] is set. */
+    suspend fun getStatistics(trackId: String? = null): List<RtcStats> = session.statistics(trackId)
+
+    /**
+     * Local microphone level from 0.0 to 1.0.
+     * `null` when the track is unknown, has no sender, or the stats have no audio level.
+     */
+    suspend fun getLocalTrackAudioLevel(trackId: String): Double? = audioLevel(session.statistics(trackId))
+
     /**
      * Connects with [peerToken]. Returns when the server accepts the peer.
      * [peerMetadata] is metadata available to the other peers.
