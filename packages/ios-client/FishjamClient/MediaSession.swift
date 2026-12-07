@@ -363,7 +363,10 @@ final class MediaSession: NSObject, RTCPeerConnectionDelegate {
         }
         let audioSession = RTCAudioSession.sharedInstance()
         audioSession.useManualAudio = true
-        audioSession.isAudioEnabled = false
+        // A livestream may already be playing. Only turn audio off when nothing else holds the session.
+        if !PlaybackAudioSession.shared.isInUse {
+            audioSession.isAudioEnabled = false
+        }
         RTCPeerConnectionFactory.initialize()
         let encoder = RTCDefaultVideoEncoderFactory()
         let decoder = RTCDefaultVideoDecoderFactory()
