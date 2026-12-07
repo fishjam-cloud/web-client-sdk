@@ -2,7 +2,6 @@ import Foundation
 import Intents
 import PushKit
 import UIKit
-import os.log
 
 /// Lifecycle state of the current VoIP call.
 ///
@@ -385,7 +384,7 @@ public final class VoIP: NSObject, @unchecked Sendable {
         stateLock.lock()
         if currentCallValue != nil {
             stateLock.unlock()
-            os_log("[VoIP] Ignoring call intent while another call is active")
+            FishjamLog.warn("[VoIP] Ignoring call intent while another call is active")
             return true
         }
         pendingCallIntentValue = intent
@@ -586,7 +585,7 @@ extension VoIP: PKPushRegistryDelegate {
     ) {
         defer { completion() }
         guard let parsed = parseVoIPIncomingPayload(payload.dictionaryPayload) else {
-            os_log("[VoIP] Incoming push missing roomName")
+            FishjamLog.warn("[VoIP] Incoming push missing roomName")
             // Still report a transient call so PushKit is satisfied.
             DispatchQueue.main.sync {
                 _ = CallKit.shared.reportIncomingCall(

@@ -262,6 +262,7 @@ fun JoinScreen() {
             FishjamClient(
                 context,
                 FISHJAM_ID,
+                debug = true,
                 bandwidthLimits =
                 BandwidthLimits(
                     singleStreamKbps = 1500,

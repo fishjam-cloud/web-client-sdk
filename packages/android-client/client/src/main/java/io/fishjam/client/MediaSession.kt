@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjection
 import android.util.DisplayMetrics
-import android.util.Log
 import android.view.OrientationEventListener
 import android.view.WindowManager
 import java.math.BigInteger
@@ -130,7 +129,7 @@ internal class MediaSession(
                     try {
                         statsTarget(connection, trackId)
                     } catch (error: RuntimeException) {
-                        Log.e(TAG, "getStats failed", error)
+                        FishjamLog.e(TAG, "getStats failed", error)
                         deliver(emptyList())
                         return@execute
                     }
@@ -155,21 +154,21 @@ internal class MediaSession(
                     }
                 } catch (error: RuntimeException) {
                     if (target == StatsTarget.Connection) {
-                        Log.e(TAG, "getStats failed", error)
+                        FishjamLog.e(TAG, "getStats failed", error)
                         deliver(emptyList())
                     } else {
-                        Log.w(TAG, "getStats failed for the track, using the connection report", error)
+                        FishjamLog.w(TAG, "getStats failed for the track, using the connection report", error)
                         try {
                             connection.getStats(callback)
                         } catch (fallback: RuntimeException) {
-                            Log.e(TAG, "getStats failed", fallback)
+                            FishjamLog.e(TAG, "getStats failed", fallback)
                             deliver(emptyList())
                         }
                     }
                 }
             }
         } catch (error: RuntimeException) {
-            Log.e(TAG, "getStats failed", error)
+            FishjamLog.e(TAG, "getStats failed", error)
             deliver(emptyList())
         }
     }
@@ -517,7 +516,7 @@ internal class MediaSession(
                 mediaProjectionPermissionResultData,
                 object : MediaProjection.Callback() {
                     override fun onStop() {
-                        Log.w(TAG, "Media projection stopped")
+                        FishjamLog.w(TAG, "Media projection stopped")
                         executor.execute {
                             if (localScreen == null) return@execute
                             stopScreenCaptureOnThread()
@@ -659,7 +658,7 @@ internal class MediaSession(
         val pc = connection ?: return
         val track = media[trackId]
         if (track == null) {
-            Log.e(TAG, "addSendonly: no media for track $trackId")
+            FishjamLog.e(TAG, "addSendonly: no media for track $trackId")
             return
         }
         val encodings = sendEncodings.map(::rtpEncoding)
@@ -673,11 +672,11 @@ internal class MediaSession(
                 )
             )
         if (transceiver == null) {
-            Log.e(TAG, "addSendonly: addTransceiver failed for track $trackId")
+            FishjamLog.e(TAG, "addSendonly: addTransceiver failed for track $trackId")
             return
         }
         senderIdByTrackId[trackId] = transceiver.sender.id()
-        Log.i(TAG, "addSendonly: ${track.kind()} track $trackId, ${encodings.size} encodings")
+        FishjamLog.i(TAG, "addSendonly: ${track.kind()} track $trackId, ${encodings.size} encodings")
     }
 
     private fun updateSendEncodings(trackId: String, sendEncodings: List<CoreSendEncoding>) {
@@ -704,7 +703,7 @@ internal class MediaSession(
             }
         }
         if (!sender.setParameters(params)) {
-            Log.e(TAG, "setParameters failed for $trackId")
+            FishjamLog.e(TAG, "setParameters failed for $trackId")
         }
     }
 
@@ -743,7 +742,7 @@ internal class MediaSession(
                 override fun onSetSuccess() = Unit
 
                 override fun onCreateFailure(error: String?) {
-                    Log.e(TAG, "createOffer failed: $error")
+                    FishjamLog.e(TAG, "createOffer failed: $error")
                 }
 
                 override fun onSetFailure(error: String?) = Unit
@@ -775,7 +774,7 @@ internal class MediaSession(
                 override fun onCreateFailure(error: String?) = Unit
 
                 override fun onSetFailure(error: String?) {
-                    Log.e(TAG, "setLocalDescription failed: $error")
+                    FishjamLog.e(TAG, "setLocalDescription failed: $error")
                 }
             },
             SessionDescription(sessionType(type), sdp)
@@ -805,7 +804,7 @@ internal class MediaSession(
                 override fun onCreateFailure(error: String?) = Unit
 
                 override fun onSetFailure(error: String?) {
-                    Log.e(TAG, "setRemoteDescription failed: $error")
+                    FishjamLog.e(TAG, "setRemoteDescription failed: $error")
                 }
             },
             SessionDescription(sessionType(type), sdp)

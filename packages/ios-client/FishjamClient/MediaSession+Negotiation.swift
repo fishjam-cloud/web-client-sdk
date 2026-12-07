@@ -12,7 +12,7 @@ extension MediaSession {
         let constraints = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
         connection.offer(for: constraints) { description, error in
             if let error {
-                NSLog("Fishjam createOffer failed: %@", error.localizedDescription)
+                FishjamLog.error("Fishjam createOffer failed: \(error.localizedDescription)")
                 return
             }
             guard let description else { return }
@@ -27,7 +27,7 @@ extension MediaSession {
         let session = RTCSessionDescription(type: type == .answer ? .answer : .offer, sdp: sdp)
         connection.setLocalDescription(session) { error in
             if let error {
-                NSLog("Fishjam setLocalDescription failed: %@", error.localizedDescription)
+                FishjamLog.error("Fishjam setLocalDescription failed: \(error.localizedDescription)")
                 return
             }
             self.enqueue { self.reportLocalMids(connection) }
@@ -66,7 +66,7 @@ extension MediaSession {
         let session = RTCSessionDescription(type: type == .answer ? .answer : .offer, sdp: sdp)
         connection.setRemoteDescription(session) { error in
             if let error {
-                NSLog("Fishjam setRemoteDescription failed: %@", error.localizedDescription)
+                FishjamLog.error("Fishjam setRemoteDescription failed: \(error.localizedDescription)")
                 return
             }
             self.enqueue {
@@ -81,7 +81,7 @@ extension MediaSession {
         let ice = RTCIceCandidate(sdp: candidate, sdpMLineIndex: sdpMLineIndex, sdpMid: sdpMid)
         connection.add(ice) { error in
             if let error {
-                NSLog("Fishjam addIceCandidate failed: %@", error.localizedDescription)
+                FishjamLog.error("Fishjam addIceCandidate failed: \(error.localizedDescription)")
             }
             self.enqueue {
                 self.core()?.addIceCandidateResult()
