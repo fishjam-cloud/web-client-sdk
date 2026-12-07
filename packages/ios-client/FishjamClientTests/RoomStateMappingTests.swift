@@ -19,8 +19,9 @@ final class RoomStateMappingTests: XCTestCase {
         let room = makeRoomState(proto)
 
         XCTAssertEqual(room.localPeer?.id, "local")
-        let peer = room.localPeer?.metadata?["peer"] as? [String: Any]
-        XCTAssertEqual(peer?["name"] as? String, "me")
+        let peer = jsonObject(room.localPeer?.metadata?.peer)
+        XCTAssertEqual(peer?["name"], .string("me"))
+        XCTAssertNil(room.localPeer?.metadata?.server)
         XCTAssertEqual(room.localPeer?.microphoneTrack?.metadata?.type, "microphone")
         XCTAssertEqual(room.localPeer?.microphoneTrack?.metadata?.paused, false)
         XCTAssertNil(room.localPeer?.cameraTrack)
@@ -83,6 +84,55 @@ final class RoomStateMappingTests: XCTestCase {
 
         room = applying(.peerLeft(room.remotePeers[0]), to: room)
         XCTAssertTrue(room.remotePeers.isEmpty)
+    }
+
+    func testSplitsPeerAndServerMetadata() {
+        var local = Fishjam_Sdk_PeerState()
+        local.id = "local"
+        local.metadataJson = #"{"peer":{"name":"me"},"server":{"role":"host"}}"#
+
+        var raw = Fishjam_Sdk_PeerState()
+        raw.id = "raw"
+        raw.metadataJson = #"{"name":"raw"}"#
+
+        var blank = Fishjam_Sdk_PeerState()
+        blank.id = "blank"
+        blank.metadataJson = ""
+
+        var proto = Fishjam_Sdk_RoomState()
+        proto.localPeer = local
+        proto.remotePeers = [raw, blank]
+
+        let room = makeRoomState(proto)
+        let peer = jsonObject(room.localPeer?.metadata?.peer)
+        let server = jsonObject(room.localPeer?.metadata?.server)
+        XCTAssertEqual(peer?["name"], .string("me"))
+        XCTAssertEqual(server?["role"], .string("host"))
+
+        let rawPeer = jsonObject(room.remotePeers[0].metadata?.peer)
+        XCTAssertEqual(rawPeer?["name"], .string("raw"))
+        XCTAssertNil(room.remotePeers[0].metadata?.server)
+        XCTAssertNil(room.remotePeers[1].metadata)
+    }
+
+    func testJSONValueRoundTrip() throws {
+        let value = JSONValue.object([
+            "name": .string("me"),
+            "n": .number(1),
+            "ok": .bool(true),
+            "gone": .null,
+            "list": .array([.string("a")])
+        ])
+        let data = try JSONEncoder().encode(value)
+        XCTAssertEqual(try JSONDecoder().decode(JSONValue.self, from: data), value)
+        XCTAssertThrowsError(try JSONEncoder().encode(JSONValue.number(.nan)))
+    }
+
+    private func jsonObject(_ value: JSONValue?) -> [String: JSONValue]? {
+        if case .object(let object) = value {
+            return object
+        }
+        return nil
     }
 
     private func track(_ id: String, _ type: Fishjam_Sdk_TrackType) -> Fishjam_Sdk_TrackState {
