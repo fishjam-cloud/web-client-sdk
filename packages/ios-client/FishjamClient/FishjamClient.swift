@@ -78,13 +78,21 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
 
     /// - Parameter reconnect: How to reconnect after the connection to the room is lost.
     ///   Reconnection is on by default; pass `ReconnectConfig(enabled: false)` to turn it off.
-    public init(fishjamId: String, debug: Bool = false, reconnect: ReconnectConfig = ReconnectConfig()) {
+    public init(
+        fishjamId: String,
+        debug: Bool = false,
+        reconnect: ReconnectConfig = ReconnectConfig(),
+        bandwidthLimits: BandwidthLimits = BandwidthLimits(),
+        videoConfig: VideoConfig = .simulcast(sentQualities: [.low, .medium, .high])
+    ) {
         fishjam_install_logger(debug)
         var config = Fishjam_Sdk_ClientConfig()
         config.fishjamID = fishjamId
         config.debug = debug
         config.clientType = "ios"
         config.reconnectConfig = reconnect.toProto()
+        config.bandwidthLimits = bandwidthLimits.toProto()
+        config.videoConfig = videoConfig.toProto()
         let bytes = (try? config.serializedData()) ?? Data()
         let box = EventBox()
         let userData = Unmanaged.passRetained(box).toOpaque()
@@ -264,6 +272,42 @@ extension FishjamClient {
         audioLevel(await session.statistics(trackId: trackId))
     }
 
+    /// Sets the outgoing limit for `trackId`.
+    /// Throws `BandwidthException` when the track is missing, or a layer list is
+    /// passed for a track that sends one encoding.
+    public func setTrackBandwidth(trackId: String, limit: BandwidthLimit) throws {
+        let (code, response) = call(.setTrackBandwidth(limit.protoRequest(trackId: trackId)))
+        if code != 0 {
+            throw bandwidthException(response.error)
+        }
+    }
+
+    /// Sets one simulcast layer's limit for `trackId`.
+    /// Throws `BandwidthException` when the track is missing or `variant` is not a simulcast layer.
+    public func setEncodingBandwidth(trackId: String, variant: Variant, kbps: Int) throws {
+        var request = Fishjam_Sdk_SetEncodingBandwidth()
+        request.trackID = trackId
+        request.variant = variant.proto
+        request.kbps = kbps > 0 ? UInt32(min(kbps, Int(UInt32.max))) : 0
+        let (code, response) = call(.setEncodingBandwidth(request))
+        if code != 0 {
+            throw bandwidthException(response.error)
+        }
+    }
+
+    /// Asks the server to send `variant` for the remote track `trackId`.
+    /// A missing track, a track that is not simulcast, or a variant the server
+    /// is not sending is logged and ignored.
+    public func setReceivedQuality(trackId: String, variant: Variant) {
+        var request = Fishjam_Sdk_SetTargetTrackVariant()
+        request.trackID = trackId
+        request.variant = variant.proto
+        let (code, response) = call(.setTargetTrackVariant(request))
+        if code != 0 {
+            NSLog("setReceivedQuality ignored: \(response.error.message)")
+        }
+    }
+
     /// Replaces this peer's metadata. Other peers get a peer update when it changed.
     public func updatePeerMetadata(_ peerMetadata: [String: JSONValue]) throws {
         let metadataJSON = try jsonObjectText(peerMetadata)
@@ -435,11 +479,14 @@ extension FishjamClient {
         guard current.localPeer?.cameraTrack?.videoTrack == nil else {
             return current
         }
+        let existing = current.localPeer?.cameraTrack
         let camera = Track(
-            trackId: current.localPeer?.cameraTrack?.trackId ?? "",
+            trackId: existing?.trackId ?? "",
             metadata: TrackMetadata(type: "camera", paused: false, displayName: nil),
             videoTrack: track,
-            audioTrack: nil
+            audioTrack: nil,
+            simulcastConfig: existing?.simulcastConfig ?? .disabled,
+            encoding: existing?.encoding
         )
         let otherTracks = current.localPeer?.tracks.filter { $0.metadata?.type != "camera" } ?? []
         var local = current.localPeer ?? .empty
@@ -535,6 +582,19 @@ private struct StatusWaiter {
     let matches: (PeerStatus) -> Bool
     let isStale: () -> Bool
     let continuation: CheckedContinuation<Void, Never>
+}
+
+private func bandwidthException(_ error: Fishjam_Sdk_Error) -> Error {
+    let reason: BandwidthErrorReason? = switch error.bandwidthErrorReason {
+    case .trackNotFound: .trackNotFound
+    case .singleLimitExpected: .singleLimitExpected
+    case .notASimulcastVariant: .notASimulcastVariant
+    default: nil
+    }
+    if let reason {
+        return BandwidthException(reason: reason, message: error.message)
+    }
+    return MediaErrorMessage(error.message)
 }
 
 private struct MediaErrorMessage: LocalizedError {
