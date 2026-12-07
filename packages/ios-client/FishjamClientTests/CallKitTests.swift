@@ -27,6 +27,12 @@ final class CallKitTests: XCTestCase {
         XCTAssertFalse(config.isDialing)
     }
 
+    func testProviderResetOnlyCleansUpWhenACallExists() {
+        XCTAssertFalse(providerResetNeedsCleanup(hasCurrentCall: false, hasWaitingCall: false))
+        XCTAssertTrue(providerResetNeedsCleanup(hasCurrentCall: true, hasWaitingCall: false))
+        XCTAssertTrue(providerResetNeedsCleanup(hasCurrentCall: false, hasWaitingCall: true))
+    }
+
     func testStartsWhenConnectedAndEndsWhenTheRoomEnds() {
         XCTAssertEqual(step(to: .connecting, started: false), CallKitSessionStep.none)
         XCTAssertEqual(step(to: .connected, started: false), .start(config))
