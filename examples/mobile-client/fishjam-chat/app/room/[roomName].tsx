@@ -98,6 +98,41 @@ function useConnectionToast() {
   return { toast, forgetCall };
 }
 
+/**
+ * The name field and its "Update name" button. It keeps the typed name in its
+ * own state, so typing re-renders only this form, not the video tiles.
+ */
+function NameForm({
+  initialName,
+  canUpdate,
+  onUpdate,
+}: {
+  initialName: string;
+  canUpdate: boolean;
+  onUpdate: (name: string) => void;
+}) {
+  const [name, setName] = useState(initialName);
+  return (
+    <View style={styles.row}>
+      <View style={styles.flex}>
+        <TextInput
+          placeholder="Your name"
+          defaultValue={name}
+          onChangeText={setName}
+          testID="peer"
+        />
+      </View>
+      <Button
+        compact
+        title="Update name"
+        disabled={!name || !canUpdate}
+        onPress={() => onUpdate(name)}
+        testID="update-name"
+      />
+    </View>
+  );
+}
+
 export default function RoomScreen() {
   const params = useLocalSearchParams<{
     roomName: string;
@@ -134,7 +169,6 @@ export default function RoomScreen() {
   const { toast, forgetCall } = useConnectionToast();
 
   const [notice, setNotice] = useState<string | null>(null);
-  const [newName, setNewName] = useState(userName ?? '');
   const [fit, setFit] = useState<VideoFit>('cover');
   const [mirrorRemote, setMirrorRemote] = useState(false);
   const [audioPickerVisible, setAudioPickerVisible] = useState(false);
@@ -220,14 +254,17 @@ export default function RoomScreen() {
     }
   }, [cameraDevices, currentCamera, reportError, selectCamera]);
 
-  const handleUpdateName = useCallback(() => {
-    setNotice(null);
-    try {
-      updatePeerMetadata(chatPeerMetadata(newName));
-    } catch (e) {
-      reportError('Update name failed', e);
-    }
-  }, [newName, reportError, updatePeerMetadata]);
+  const handleUpdateName = useCallback(
+    (name: string) => {
+      setNotice(null);
+      try {
+        updatePeerMetadata(chatPeerMetadata(name));
+      } catch (e) {
+        reportError('Update name failed', e);
+      }
+    },
+    [reportError, updatePeerMetadata],
+  );
 
   useForegroundService({
     channelName: 'Fishjam Chat Notifications',
@@ -277,23 +314,11 @@ export default function RoomScreen() {
           {notice ?? peerStatus}
         </Text>
       </View>
-      <View style={styles.row}>
-        <View style={styles.flex}>
-          <TextInput
-            placeholder="Your name"
-            defaultValue={newName}
-            onChangeText={setNewName}
-            testID="peer"
-          />
-        </View>
-        <Button
-          compact
-          title="Update name"
-          disabled={!newName || peerStatus !== 'connected'}
-          onPress={handleUpdateName}
-          testID="update-name"
-        />
-      </View>
+      <NameForm
+        initialName={userName ?? ''}
+        canUpdate={peerStatus === 'connected'}
+        onUpdate={handleUpdateName}
+      />
       <View style={styles.row}>
         <Button
           compact

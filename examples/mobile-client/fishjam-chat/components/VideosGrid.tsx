@@ -7,7 +7,7 @@ import {
   useVAD,
   Variant,
 } from '@fishjam-cloud/react-native-client';
-import React from 'react';
+import React, { memo, useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BrandColors } from '../utils/Colors';
@@ -144,7 +144,7 @@ const MutedLabels = ({
 
 type TileOptions = { fit: VideoFit; mirror: boolean };
 
-const LocalPeerTracks = ({
+const LocalPeerTracks = memo(function LocalPeerTracks({
   peer,
   fit,
   mirror,
@@ -152,8 +152,10 @@ const LocalPeerTracks = ({
 }: {
   peer: PeerWithTracks<unknown, unknown>;
   username: string;
-} & TileOptions) => {
-  const speaking = !!useVAD({ peerIds: [peer.id] })[peer.id];
+} & TileOptions) {
+  // A new array on every render would make useVAD re-subscribe each time.
+  const peerIds = useMemo(() => [peer.id], [peer.id]);
+  const speaking = !!useVAD({ peerIds })[peer.id];
   const name = getPeerName(peer, username);
 
   return (
@@ -183,14 +185,15 @@ const LocalPeerTracks = ({
       )}
     </>
   );
-};
+});
 
-const RemotePeerTracks = ({
+const RemotePeerTracks = memo(function RemotePeerTracks({
   peer,
   fit,
   mirror,
-}: { peer: PeerWithTracks<unknown, unknown, RemoteTrack> } & TileOptions) => {
-  const speaking = !!useVAD({ peerIds: [peer.id] })[peer.id];
+}: { peer: PeerWithTracks<unknown, unknown, RemoteTrack> } & TileOptions) {
+  const peerIds = useMemo(() => [peer.id], [peer.id]);
+  const speaking = !!useVAD({ peerIds })[peer.id];
   const name = getPeerName(peer);
 
   return (
@@ -221,7 +224,7 @@ const RemotePeerTracks = ({
       )}
     </>
   );
-};
+});
 
 type VideosGridProps = {
   username: string;
