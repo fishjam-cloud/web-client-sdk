@@ -8,7 +8,6 @@ import React, {
   useCallback,
   useContext,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -192,11 +191,9 @@ export function EventLogProvider({ children }: React.PropsWithChildren) {
   }, [peerStatus, reconnectionStatus, localPeer, remotePeers]);
 
   const clear = useCallback(() => setLines([]), []);
-  // A new object on every render would re-render every consumer.
-  const value = useMemo(() => ({ lines, clear }), [lines, clear]);
 
   return (
-    <EventLogContext.Provider value={value}>
+    <EventLogContext.Provider value={{ lines, clear }}>
       {children}
     </EventLogContext.Provider>
   );
