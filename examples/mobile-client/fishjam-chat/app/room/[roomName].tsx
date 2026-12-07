@@ -240,7 +240,7 @@ export default function RoomScreen() {
 
   useCallKitService({
     displayName: userName ?? 'You',
-    isVideo: true,
+    isVideo: !isAudioOnly,
   });
 
   useCallKitEvent('ended', () => {
