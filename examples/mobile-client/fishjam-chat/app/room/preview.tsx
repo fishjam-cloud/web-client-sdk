@@ -55,7 +55,9 @@ export default function PreviewScreen() {
     useMicrophone();
   const { joinRoom, leaveRoom } = useConnection();
 
-  const { permissionsGranted, openSettings } = useMediaPermissions();
+  const { permissionsGranted, openSettings } = useMediaPermissions({
+    video: !isAudioOnly,
+  });
 
   const [isInitialized, setIsInitialized] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
@@ -158,8 +160,9 @@ export default function PreviewScreen() {
           <View style={styles.loadingContainer}>
             {permissionsGranted === false ? (
               <Text style={styles.loadingText}>
-                Permissions denied. Please grant camera and microphone access in
-                settings.
+                {isAudioOnly
+                  ? 'Permission denied. Please grant microphone access in settings.'
+                  : 'Permissions denied. Please grant camera and microphone access in settings.'}
               </Text>
             ) : (
               <>
