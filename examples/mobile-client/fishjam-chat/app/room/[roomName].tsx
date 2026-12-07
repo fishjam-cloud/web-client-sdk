@@ -36,7 +36,7 @@ import {
   type ConnectionToast as Toast,
   decideConnectionToast,
 } from '../../utils/connectionToast';
-import type { ChatPeerMetadata } from '../../utils/peerName';
+import { type ChatPeerMetadata, chatPeerMetadata } from '../../utils/peerName';
 import { parseRoomType } from '../../utils/roomOptions';
 
 const RECONNECTED_TOAST_MS = 3000;
@@ -223,7 +223,7 @@ export default function RoomScreen() {
   const handleUpdateName = useCallback(() => {
     setNotice(null);
     try {
-      updatePeerMetadata({ name: newName });
+      updatePeerMetadata(chatPeerMetadata(newName));
     } catch (e) {
       reportError('Update name failed', e);
     }

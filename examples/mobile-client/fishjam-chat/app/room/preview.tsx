@@ -19,7 +19,7 @@ import { useMediaPermissions } from '../../hooks/useMediaPermissions';
 import HeaderSafeArea from '../../components/HeaderSafeArea';
 import { BrandColors } from '../../utils/Colors';
 import { errorMessage } from '../../utils/errorMessage';
-import type { ChatPeerMetadata } from '../../utils/peerName';
+import { type ChatPeerMetadata, chatPeerMetadata } from '../../utils/peerName';
 import { parseCodec, parseRoomType } from '../../utils/roomOptions';
 
 export default function PreviewScreen() {
@@ -110,7 +110,7 @@ export default function PreviewScreen() {
 
       await joinRoom<ChatPeerMetadata>({
         peerToken,
-        peerMetadata: { name: displayName },
+        peerMetadata: chatPeerMetadata(displayName),
       });
 
       hasJoinedRef.current = true;

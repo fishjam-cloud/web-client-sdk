@@ -1,7 +1,15 @@
 import type { PeerWithTracks } from '@fishjam-cloud/react-native-client';
 
 /** The metadata this app sends when joining and on "Update name". */
-export type ChatPeerMetadata = { name: string };
+export type ChatPeerMetadata = { name: string; displayName: string };
+
+/**
+ * The metadata for a peer named `name`. The native example apps read `name`;
+ * the SDK reads `displayName` and copies it onto track metadata.
+ */
+export function chatPeerMetadata(name: string): ChatPeerMetadata {
+  return { name, displayName: name };
+}
 
 /**
  * The metadata the peer set itself. It is usually under `metadata.peer`, but
@@ -21,7 +29,8 @@ export function getOwnMetadata(
 
 /**
  * The name a peer set in its metadata. Reads `name` (this app and the native
- * example apps) and `displayName` (older versions of this app), and falls back
+ * example apps), then `displayName` (the SDK and older versions of this app),
+ * and falls back
  * to the peer id, then to `fallback` (the local peer has neither while it
  * reconnects).
  */
