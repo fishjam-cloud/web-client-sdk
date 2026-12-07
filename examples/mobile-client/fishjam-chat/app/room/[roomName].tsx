@@ -440,6 +440,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 30,
     flexDirection: 'row',
+    // Wraps to a second row on screens narrower than the six buttons.
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    maxWidth: '95%',
     alignSelf: 'center',
     gap: 10,
     backgroundColor: 'rgba(255, 255, 255, 0.9)',
