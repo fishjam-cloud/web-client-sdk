@@ -742,7 +742,8 @@ impl State {
     /// peer connection (if any), keeps `local_tracks` pending re-publish
     /// when `add_tracks_on_reconnect` is set (otherwise clears them like a
     /// normal disconnect), and emits `ReconnectionStatusChanged(Reconnecting)`
-    /// the first time this reconnection enters that state.
+    /// before the cleared room the first time this reconnection enters that
+    /// state.
     fn teardown_for_retry(&mut self, emit_started: bool, events: &mut Vec<SdkEvent>) {
         // Keep a live socket open until the retry connects (see `previous_socket`).
         if let Some(socket) = self.socket.take() {
@@ -752,6 +753,11 @@ impl State {
         self.socket_open = false;
         let had_session = self.local_endpoint_id.is_some() || self.peer_connection_open;
         let keep_tracks = self.reconnect.add_tracks_on_reconnect();
+        // Announce the retry before the room is cleared, so the app sees
+        // reconnection started and then a peer left for everyone.
+        if emit_started {
+            self.emit_reconnection_status(ReconnectionStatus::Reconnecting, events);
+        }
         self.reset_media(keep_tracks, events);
         if had_session {
             self.emit_room(events);
@@ -760,9 +766,6 @@ impl State {
         // Connected here would let the apps add tracks that the server
         // has not accepted yet.
         self.set_status(PeerStatus::Connecting, None, events);
-        if emit_started {
-            self.emit_reconnection_status(ReconnectionStatus::Reconnecting, events);
-        }
     }
 
     /// Final teardown, used both when reconnection is disabled/exhausted
