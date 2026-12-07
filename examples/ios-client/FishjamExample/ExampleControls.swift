@@ -33,9 +33,8 @@ extension JoinView {
             AnyView(cameraButton),
             AnyView(switchCameraButton),
             AnyView(microphoneButton),
-            AnyView(screenShareButton),
-            AnyView(videoFileButton),
-            AnyView(clockButton),
+            AnyView(screenShareButton)
+        ] + customSourceButtons + [
             AnyView(mirrorButton),
             AnyView(containButton),
             AnyView(coverButton),

@@ -6,6 +6,7 @@ mod proto {
 }
 
 mod api;
+pub mod audio;
 mod auth;
 mod client;
 mod local_sources;
