@@ -5,7 +5,6 @@ export type CodecChoice = 'default' | VideoCodec;
 export const ROOM_TYPE_OPTIONS: { value: RoomType; label: string }[] = [
   { value: 'conference', label: 'Conference' },
   { value: 'audio_only', label: 'Audio only' },
-  { value: 'livestream', label: 'Livestream' },
 ];
 
 export const CODEC_OPTIONS: { value: CodecChoice; label: string }[] = [
