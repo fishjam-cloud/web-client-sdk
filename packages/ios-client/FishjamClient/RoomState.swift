@@ -17,9 +17,18 @@ public struct Track {
     public var audioTrack: AudioTrack?
 }
 
+/// Peer metadata from the app, and server metadata attached to the same peer.
+public struct Metadata {
+    /// Set by the peer while connecting to a room.
+    public var peer: JSONValue?
+    /// Set by the server while creating the peer.
+    public var server: JSONValue?
+}
+
 public struct PeerWithTracks {
     public var id: String
-    public var metadata: [String: Any]?
+    /// `peer` set by the peer, and `server` set by the server.
+    public var metadata: Metadata?
     public var tracks: [Track]
     public var cameraTrack: Track?
     public var microphoneTrack: Track?
@@ -197,7 +206,7 @@ private extension PeerWithTracks {
     }
 }
 
-private func splitPeer(id: String, metadata: [String: Any]?, tracks: [Track]) -> PeerWithTracks {
+private func splitPeer(id: String, metadata: Metadata?, tracks: [Track]) -> PeerWithTracks {
     PeerWithTracks(
         id: id,
         metadata: metadata,
@@ -214,7 +223,7 @@ private func splitPeer(id: String, metadata: [String: Any]?, tracks: [Track]) ->
 private func peer(of proto: Fishjam_Sdk_PeerState) -> PeerWithTracks {
     PeerWithTracks(
         id: proto.id,
-        metadata: metadataObject(proto.metadataJson),
+        metadata: peerMetadata(proto.metadataJson),
         tracks: proto.tracks.map(track(of:)),
         cameraTrack: proto.hasCameraTrack ? track(of: proto.cameraTrack) : nil,
         microphoneTrack: proto.hasMicrophoneTrack ? track(of: proto.microphoneTrack) : nil,
@@ -239,11 +248,17 @@ private func metadata(of proto: Fishjam_Sdk_TrackMetadata) -> TrackMetadata {
     return TrackMetadata(type: trackTypeName(proto.type), paused: proto.paused, displayName: displayName)
 }
 
-private func metadataObject(_ json: String) -> [String: Any]? {
+private func peerMetadata(_ json: String) -> Metadata? {
     guard !json.isEmpty, let data = json.data(using: .utf8) else {
         return nil
     }
-    return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    guard let value = try? JSONDecoder().decode(JSONValue.self, from: data) else {
+        return nil
+    }
+    if case .object(let object) = value, object.keys.allSatisfy({ $0 == "peer" || $0 == "server" }) {
+        return Metadata(peer: object["peer"], server: object["server"])
+    }
+    return Metadata(peer: value)
 }
 
 private func trackTypeName(_ type: Fishjam_Sdk_TrackType) -> String {
