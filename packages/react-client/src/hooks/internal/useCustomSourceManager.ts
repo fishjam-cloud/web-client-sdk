@@ -163,20 +163,45 @@ export function useCustomSourceManager({
       }
     };
 
-    const onDisconnected = () => {
+    const clearTrackIds = () => {
       updateSources((old) =>
         Object.fromEntries(Object.entries(old).map(([id, source]) => [id, { ...source, trackIds: undefined }])),
       );
     };
 
+    const onLocalTrackAdded = (event: { trackId: string; track: MediaStreamTrack }) => {
+      updateSources((old) => {
+        let changed = false;
+        const next = { ...old };
+        for (const [id, source] of Object.entries(old)) {
+          const video = source.stream.getVideoTracks().at(0);
+          const audio = source.stream.getAudioTracks().at(0);
+          if (event.track === video) {
+            next[id] = { ...source, trackIds: { ...source.trackIds, videoId: event.trackId } };
+            changed = true;
+          } else if (audio && event.track === audio) {
+            next[id] = { ...source, trackIds: { ...source.trackIds, audioId: event.trackId } };
+            changed = true;
+          }
+        }
+        return changed ? next : old;
+      });
+    };
+
     // addTrack can reject for reasons other than TrackTypeError (e.g. a disconnect mid-add);
     // surface it instead of leaving an unhandled rejection.
+    // After reconnect with addTracksOnReconnect, localTrackAdded already filled trackIds so
+    // pendingSources is empty. With the flag off, trackIds were cleared and this republishes.
     if (peerStatus === "connected")
       onConnected().catch((error) => logger.error("Failed to publish custom sources", error));
 
-    fishjamClient.on("disconnected", onDisconnected);
+    fishjamClient.on("disconnected", clearTrackIds);
+    fishjamClient.on("reconnectionStarted", clearTrackIds);
+    fishjamClient.on("localTrackAdded", onLocalTrackAdded);
     return () => {
-      fishjamClient.off("disconnected", onDisconnected);
+      fishjamClient.off("disconnected", clearTrackIds);
+      fishjamClient.off("reconnectionStarted", clearTrackIds);
+      fishjamClient.off("localTrackAdded", onLocalTrackAdded);
     };
   }, [pendingSources, fishjamClient, peerStatus, startStreaming, removeTracks, updateSources, logger]);
 

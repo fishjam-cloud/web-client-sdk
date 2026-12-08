@@ -10,6 +10,27 @@ npm install @fishjam-cloud/react-native-client
 yarn add @fishjam-cloud/react-native-client
 ```
 
+## Network changes and reconnection
+
+While `reconnect` is enabled (the default), `FishjamProvider` watches the device network with
+[`@react-native-community/netinfo`](https://github.com/react-native-netinfo/react-native-netinfo)
+and reacts at once instead of waiting for the socket or ICE to fail (on iOS that can take 10-30 s):
+
+- Network lost or switched (for example Wi-Fi to mobile data) while in a room: reconnection starts right away.
+- Offline while reconnecting: no attempt starts and no attempt is used up. If the device stays offline for
+  `offlineTimeout` (default 60 000 ms, set it in the `reconnect` config), reconnection gives up and
+  `reconnectionStatus` becomes `error`.
+- Network back or switched while reconnecting: the attempt budget starts over and a new attempt starts immediately.
+- One reconnection makes at most `3 * maxAttempts` attempts, so a network that keeps changing cannot retry forever.
+- After a successful reconnect, live camera/microphone/custom tracks are published again by default
+  (`addTracksOnReconnect: true`). The client emits `reconnected` when that finishes.
+- The signaling socket pings every 15 s; a missing pong is treated as a connection loss and starts a reconnect.
+  Opening the socket gives up after 10 s. ICE `disconnected` for 3 s also starts a reconnect.
+
+`@react-native-community/netinfo` and the ping socket are native modules. After upgrading to a version that
+includes them, rebuild your native app (`npx expo prebuild` and `npx expo run:ios` / `run:android`, or a new
+EAS build). They do not run in Expo Go.
+
 ## Android VoIP setup
 
 Incoming calls on Android are delivered over Firebase Cloud Messaging, so Firebase is

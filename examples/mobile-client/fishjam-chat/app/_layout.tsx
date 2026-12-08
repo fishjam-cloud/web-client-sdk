@@ -6,6 +6,13 @@ import { setFishjamIdChangeCallback } from '../utils/fishjamIdStore';
 
 const DEFAULT_FISHJAM_ID = process.env.EXPO_PUBLIC_FISHJAM_ID ?? '';
 
+// Explicit reconnect config for testing network changes in this example.
+// Live tracks are re-published by default (`addTracksOnReconnect: true`).
+const RECONNECT = {
+  maxAttempts: 3,
+  offlineTimeout: 60_000,
+};
+
 export default function RootLayout() {
   const [fishjamId, setFishjamId] = useState<string>(DEFAULT_FISHJAM_ID);
 
@@ -24,6 +31,8 @@ export default function RootLayout() {
   return (
     <FishjamProvider
       fishjamId={fishjamId}
+      debug
+      reconnect={RECONNECT}
       videoConfig={{
         sentQualities: [
           Variant.VARIANT_LOW,

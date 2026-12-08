@@ -52,6 +52,7 @@ export type FishjamClientContract = Pick<
   | "getRemotePeers"
   | "getRemoteComponents"
   | "isReconnecting"
+  | "getAddTracksOnReconnect"
   | "getDataChannelsReadiness"
   | "getLocalTrackAudioLevel"
 >;
@@ -203,7 +204,7 @@ export class FakeFishjamClient extends EventEmitter {
         remoteId,
         new FakeTrackContext(remoteId, track, metadata, new FakeMediaStream([track])),
       );
-      this.emit("localTrackAdded");
+      this.emit("localTrackAdded", { trackId: remoteId, track, stream: new FakeMediaStream([track]) });
     };
     if (this.autoResolveAddTrack) {
       register();
@@ -223,6 +224,7 @@ export class FakeFishjamClient extends EventEmitter {
   private dataChannelsReady = false;
   private dataSubscribers = new Set<DataCallback>();
   private reconnecting = false;
+  private addTracksOnReconnect = true;
   private audioOnlyConnection = false;
 
   localPeer: Peer | null = null;
@@ -233,6 +235,7 @@ export class FakeFishjamClient extends EventEmitter {
   getRemotePeers = () => this.remotePeers;
   getRemoteComponents = () => ({});
   isReconnecting = () => this.reconnecting;
+  getAddTracksOnReconnect = () => this.addTracksOnReconnect;
   getDataChannelsReadiness = () => this.dataChannelsReady;
   getLocalTrackAudioLevel = async (_trackId: string) => null;
 

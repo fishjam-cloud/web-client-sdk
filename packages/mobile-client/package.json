@@ -9,6 +9,9 @@
   "react-native": "dist/index.js",
   "files": [
     "dist/**",
+    "android/**",
+    "ios/**",
+    "expo-module.config.json",
     "plugin/build/**",
     "plugin/broadcastExtensionFiles/**",
     "app.plugin.js"
@@ -44,6 +47,7 @@
   "peerDependencies": {
     "@fishjam-cloud/react-native-webrtc": "workspace:*",
     "expo": "*",
+    "expo-modules-core": "*",
     "react": "*",
     "react-native": "*",
     "react-native-get-random-values": "1.11.0"
@@ -51,6 +55,7 @@
   "dependencies": {
     "@fishjam-cloud/react-client": "workspace:*",
     "@fishjam-cloud/react-native-webrtc": "workspace:*",
+    "@react-native-community/netinfo": "12.0.1",
     "fast-text-encoding": "1.0.6",
     "react-native-get-random-values": "1.11.0",
     "react-native-url-polyfill": "3.0.0"

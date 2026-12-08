@@ -12,7 +12,11 @@ import { useCallback, useEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { InCallButton, VideosGrid } from '../../components';
+import {
+  ConnectionStatusBar,
+  InCallButton,
+  VideosGrid,
+} from '../../components';
 import {
   backgroundBlur,
   reportBackgroundBlurFailure,
@@ -125,6 +129,7 @@ export default function RoomScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
+      <ConnectionStatusBar />
       <VideosGrid username={userName ?? 'You'} />
 
       <View style={styles.callView}>

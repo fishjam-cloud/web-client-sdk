@@ -26,21 +26,33 @@ export const usePeerStatus = (client: FishjamClient) => {
       updatePeerStatus("idle");
     };
 
+    const setJoinedIfNotReconnecting = () => {
+      // During reconnect, stay `connecting` until `reconnected` (tracks may still be restoring).
+      if (client.isReconnecting()) return;
+      setJoined();
+    };
+    const setErrorIfNotReconnecting = () => {
+      if (client.isReconnecting()) return;
+      setError();
+    };
+
     client.on("connectionStarted", setConnecting);
+    client.on("reconnectionStarted", setConnecting);
     client.on("reconnected", setJoined);
-    client.on("joined", setJoined);
+    client.on("joined", setJoinedIfNotReconnecting);
     client.on("authError", setError);
     client.on("joinError", setError);
-    client.on("connectionError", setError);
+    client.on("connectionError", setErrorIfNotReconnecting);
     client.on("disconnected", setDisconnected);
 
     return () => {
       client.off("connectionStarted", setConnecting);
+      client.off("reconnectionStarted", setConnecting);
       client.off("reconnected", setJoined);
-      client.off("joined", setJoined);
+      client.off("joined", setJoinedIfNotReconnecting);
       client.off("authError", setError);
       client.off("joinError", setError);
-      client.off("connectionError", setError);
+      client.off("connectionError", setErrorIfNotReconnecting);
       client.off("disconnected", setDisconnected);
     };
   }, [client]);

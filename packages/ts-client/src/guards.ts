@@ -18,3 +18,11 @@ export const JOIN_ERRORS = ['reached peers limit', 'room not found', 'node not f
 export type JoinErrorReason = (typeof JOIN_ERRORS)[number];
 
 export const isJoinError = (error: string): error is JoinErrorReason => JOIN_ERRORS.includes(error as JoinErrorReason);
+
+/** Server closed the session on purpose; reconnecting would only fight the new occupant. */
+export const SESSION_ENDED_REASONS = ['peer removed', 'room stopped', 'new client connected as this peer'] as const;
+
+export type SessionEndedReason = (typeof SESSION_ENDED_REASONS)[number];
+
+export const isSessionEnded = (error: string): error is SessionEndedReason =>
+  SESSION_ENDED_REASONS.includes(error as SessionEndedReason);
