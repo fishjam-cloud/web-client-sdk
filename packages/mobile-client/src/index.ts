@@ -16,6 +16,7 @@ import {
 } from '@fishjam-cloud/react-client';
 import { FishjamClient, getLogger, NetworkChangeDetector } from '@fishjam-cloud/ts-client';
 import { netInfoNetworkSource } from './networkMonitor';
+import { createSignalingWebSocket } from './signalingSocket';
 
 export { RTCView, RTCPIPView, type RTCVideoViewProps, type RTCPIPViewProps } from './overrides/RTCView';
 export {
@@ -161,6 +162,8 @@ export function FishjamProvider(props: FishjamProviderProps) {
     reconnect: props.reconnect,
     debug: props.debug,
     clientType: 'mobile',
+    // Protocol ping every 15 s; a missing pong closes the socket (retryable loss).
+    createWebSocket: createSignalingWebSocket,
   });
   const fishjamClient = fishjamClientRef.current;
 
