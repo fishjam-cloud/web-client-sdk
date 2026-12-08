@@ -10,6 +10,12 @@ export {
   receiveLivestream,
   type ReceiveLivestreamResult,
 } from './livestream';
+export {
+  classifyNetworkChange,
+  type NetworkChange,
+  NetworkChangeDetector,
+  type NetworkSource,
+} from './networkChangeDetector';
 export type { ReconnectConfig, ReconnectionStatus } from './reconnection';
 export type {
   ClientType,

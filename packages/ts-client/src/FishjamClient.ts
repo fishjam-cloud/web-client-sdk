@@ -27,6 +27,7 @@ import { connectEventsHandler } from './connectEventsHandler';
 import { TrackTypeError } from './errors';
 import { isComponent, isJoinError, isPeer } from './guards';
 import { MessageQueue } from './messageQueue';
+import type { NetworkChange } from './networkChangeDetector';
 import { ReconnectManager } from './reconnection';
 import type {
   ClientType,
@@ -93,6 +94,8 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
 
   private connectConfig: ConnectConfig<PeerMetadata> | null = null;
   private isAudioOnlyConnection: boolean = false;
+  /** Whether the current WebRTC session has reached `connected` (the room was joined). */
+  private isJoined: boolean = false;
 
   private reconnectManager: ReconnectManager<PeerMetadata, ServerMetadata>;
   private peerMessageQueue: MessageQueue;
@@ -328,6 +331,8 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
     });
 
     this.webrtc?.on('connected', async (peerId: string, endpointsInRoom: Endpoint[]) => {
+      this.isJoined = true;
+
       const peers = endpointsInRoom
         .filter((endpoint) => isPeer(endpoint))
         .map((peer) => peer as Peer<PeerMetadata, ServerMetadata>);
@@ -824,6 +829,20 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
     return this.reconnectManager.isReconnecting();
   }
 
+  /**
+   * Tells the client that the device lost, regained or switched its network, so it can react at once instead of
+   * waiting for the socket or ICE to fail. Does nothing when reconnection is disabled.
+   *
+   * - `lost`: while joined starts a reconnection that waits for the network; while reconnecting, waits for it.
+   * - `changed` / `available`: while reconnecting, starts a new attempt now; `changed` while joined starts a reconnection.
+   *
+   * React Native calls this for you; you only need it to feed your own network source.
+   */
+  public handleNetworkChange(change: NetworkChange) {
+    this.logger.debug(`Network ${change}`);
+    this.reconnectManager.handleNetworkChange(change, this.isJoined);
+  }
+
   public getDataChannelsReadiness() {
     return this.webrtc?.getDataChannelsReadiness() ?? false;
   }
@@ -973,6 +992,7 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
     } catch (e) {
       this.logger.warn(e);
     }
+    this.isJoined = false;
     this.removeEventListeners?.();
     this.removeEventListeners = null;
     if (this.isOpen(this.websocket || null)) {
