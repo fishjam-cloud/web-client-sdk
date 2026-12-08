@@ -142,3 +142,4 @@ Source files:
 | No ring after you force-stop the app | Android blocks pushes to force-stopped apps | Open the app once |
 | No ring on API 24 or 25 | Ringing needs Android 8 | Use Android 8 or newer |
 | Server forgot the phone | The server keeps tokens in memory only | Restart the app after you restart the server |
+| `connectionError` in an H.264 room on an emulator | H.264 on Android requires a hardware video encoder | Use a physical device with a hardware H.264 encoder, or use VP8 on the emulator |

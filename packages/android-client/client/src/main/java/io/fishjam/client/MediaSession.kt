@@ -805,6 +805,10 @@ internal class MediaSession(
 
                 override fun onSetFailure(error: String?) {
                     FishjamLog.e(TAG, "setRemoteDescription failed: $error")
+                    executor.execute {
+                        if (connection !== pc) return@execute
+                        core()?.setRemoteDescriptionFailed(error ?: "setRemoteDescription failed")
+                    }
                 }
             },
             SessionDescription(sessionType(type), sdp)

@@ -23,6 +23,11 @@ enum class SandboxRoomType(internal val wire: String) {
 /** Video codec sent to the Sandbox API. Leave it unset and the server chooses. */
 enum class SandboxVideoCodec(internal val wire: String) {
     Vp8("vp8"),
+
+    /**
+     * H.264 video codec. On Android, H.264 requires a hardware encoder and is not
+     * supported on emulators or devices without one.
+     */
     H264("h264")
 }
 
