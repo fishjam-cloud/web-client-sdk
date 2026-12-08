@@ -6,8 +6,8 @@ use common::{authenticated, connected, harness, harness_with_config};
 use fishjam_core::fishjam::media_events::Variant as MediaVariant;
 use fishjam_core::fishjam::media_events::{peer, server};
 use fishjam_core::sdk::{
-    BandwidthLimits, ClientConfig, NegotiationStatus, SdkEvent, SdpType, SendEncoding, TrackKind,
-    TrackMetadata, TrackType, Variant, VideoConfig, VideoSendMode,
+    BandwidthLimits, ClientConfig, NegotiationStatus, PeerStatus, SdkEvent, SdpType, SendEncoding,
+    TrackKind, TrackMetadata, TrackType, Variant, VideoConfig, VideoSendMode,
 };
 use fishjam_core::FishjamClient;
 
@@ -1114,6 +1114,29 @@ fn track_variant_disabled_moves_the_variant_to_the_disabled_list() {
         .set_target_track_variant("remote-id:cam", Variant::High)
         .unwrap_err();
     assert!(error.message().contains("not enabled"));
+}
+
+#[test]
+fn set_remote_description_failed_ends_session_with_error() {
+    let h = harness("https://example.com");
+    join(&h.client, &h.socket, &h.events);
+    h.events.take();
+
+    h.client
+        .set_remote_description_failed("Failed to set remote answer sdp: no matching codec");
+
+    let events = h.events.take();
+    let error = events.iter().find_map(|event| match event {
+        SdkEvent::PeerStatusChanged {
+            peer_status: PeerStatus::Error,
+            error: Some(error),
+        } => Some(error.message().to_owned()),
+        _ => None,
+    });
+    assert_eq!(
+        error.as_deref(),
+        Some("Failed to set remote answer sdp: no matching codec")
+    );
 }
 
 fn add_remote_camera(

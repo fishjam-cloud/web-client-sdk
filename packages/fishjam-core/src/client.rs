@@ -373,6 +373,14 @@ impl FishjamClient {
 
     pub fn set_remote_description_result(&self) {}
 
+    pub fn set_remote_description_failed(&self, error_message: &str) {
+        let message = error_message.to_owned();
+        self.inner.process(|state, events| {
+            state.fail_terminally(error(&message), events);
+        });
+        self.inner.apply_pending_schedule();
+    }
+
     pub fn add_ice_candidate_result(&self) {}
 
     pub fn local_ice_candidate(
