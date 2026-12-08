@@ -211,12 +211,61 @@ export const useScreenShareManager = ({
         logger.error(err);
       });
     };
+
+    const onReconnectionStarted = () => {
+      // Keep the capture stream; old track ids belonged to the lost session.
+      setState((prev) => (prev.stream ? { ...prev, trackIds: {} } : prev));
+    };
+
+    const onLocalTrackAdded = (event: { trackId: string; track: MediaStreamTrack }) => {
+      setState((prev) => {
+        if (!prev.stream) return prev;
+        const [video, audio] = getTracksFromStream(prev.stream);
+        if (event.track === video) {
+          return { ...prev, trackIds: { ...prev.trackIds, videoId: event.trackId } };
+        }
+        if (audio && event.track === audio) {
+          return { ...prev, trackIds: { ...prev.trackIds, audioId: event.trackId } };
+        }
+        return prev;
+      });
+    };
+
+    const onReconnected = () => {
+      if (fishjamClient.getAddTracksOnReconnect()) return;
+      setState((prev) => {
+        if (!prev.stream) return prev;
+        const [video, audio] = getTracksFromStream(prev.stream);
+        const displayName = getDisplayName();
+        void (async () => {
+          const videoId = await addTrackToFishjamClient(video, {
+            displayName,
+            type: "screenShareVideo",
+            paused: false,
+          });
+          const audioId = audio
+            ? await addTrackToFishjamClient(audio, { displayName, type: "screenShareAudio", paused: false })
+            : undefined;
+          setState((current) =>
+            current.stream === prev.stream ? { ...current, trackIds: { videoId, audioId } } : current,
+          );
+        })().catch((err) => logger.error(err));
+        return prev;
+      });
+    };
+
     fishjamClient.on("disconnected", onDisconnected);
+    fishjamClient.on("reconnectionStarted", onReconnectionStarted);
+    fishjamClient.on("localTrackAdded", onLocalTrackAdded);
+    fishjamClient.on("reconnected", onReconnected);
 
     return () => {
       fishjamClient.removeListener("disconnected", onDisconnected);
+      fishjamClient.off("reconnectionStarted", onReconnectionStarted);
+      fishjamClient.off("localTrackAdded", onLocalTrackAdded);
+      fishjamClient.off("reconnected", onReconnected);
     };
-  }, [stopStreaming, fishjamClient, stream, logger]);
+  }, [stopStreaming, fishjamClient, stream, logger, addTrackToFishjamClient, getDisplayName]);
 
   return {
     startStreaming,

@@ -43,10 +43,13 @@ export function useDataChannel(): UseDataChannelResult {
     client.on("dataChannelsReady", handleReady);
     client.on("dataChannelsError", handleError);
     client.on("disconnected", handleDisconnect);
+    // Data channels belong to the lost session; the app calls initialize() again after reconnected.
+    client.on("reconnectionStarted", handleDisconnect);
 
     return () => {
       client.removeListener("dataChannelsReady", handleReady);
       client.removeListener("disconnected", handleDisconnect);
+      client.off("reconnectionStarted", handleDisconnect);
     };
   }, [client]);
 

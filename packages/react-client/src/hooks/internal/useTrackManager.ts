@@ -166,7 +166,7 @@ export const useTrackManager = ({
   });
 
   useEffect(() => {
-    const onJoinedRoom = () => {
+    const publishDeviceTrack = () => {
       const currentDeviceTrack = getDeviceTrack();
       if (!currentDeviceTrack) return;
       // The handler is sync; observe rejections so non-TrackTypeError failures
@@ -177,14 +177,51 @@ export const useTrackManager = ({
       });
     };
 
+    const onJoinedRoom = () => {
+      // While reconnecting the client restores tracks (when configured); do not publish twice.
+      if (tsClient.isReconnecting()) return;
+      publishDeviceTrack();
+    };
+
+    const onReconnected = () => {
+      // Client did not restore tracks; publish again from the device manager.
+      if (tsClient.getAddTracksOnReconnect()) return;
+      publishDeviceTrack();
+    };
+
+    const onReconnectionStarted = () => {
+      currentTrackIdRef.current = null;
+    };
+
+    const onLocalTrackAdded = (event: { trackId: string; track?: MediaStreamTrack | null }) => {
+      const currentDeviceTrack = getDeviceTrack();
+      if (currentDeviceTrack && event.track && event.track === currentDeviceTrack) {
+        currentTrackIdRef.current = event.trackId;
+      }
+    };
+
+    const onLocalTrackRemoved = (event: { trackId: string }) => {
+      if (currentTrackIdRef.current === event.trackId) {
+        currentTrackIdRef.current = null;
+      }
+    };
+
     const onLeftRoom = () => {
       currentTrackIdRef.current = null;
     };
 
     tsClient.on("joined", onJoinedRoom);
+    tsClient.on("reconnected", onReconnected);
+    tsClient.on("reconnectionStarted", onReconnectionStarted);
+    tsClient.on("localTrackAdded", onLocalTrackAdded);
+    tsClient.on("localTrackRemoved", onLocalTrackRemoved);
     tsClient.on("disconnected", onLeftRoom);
     return () => {
       tsClient.off("joined", onJoinedRoom);
+      tsClient.off("reconnected", onReconnected);
+      tsClient.off("reconnectionStarted", onReconnectionStarted);
+      tsClient.off("localTrackAdded", onLocalTrackAdded);
+      tsClient.off("localTrackRemoved", onLocalTrackRemoved);
       tsClient.off("disconnected", onLeftRoom);
     };
   }, [startStreaming, tsClient, streamConfig, getDeviceTrack, logger]);
