@@ -2,7 +2,7 @@ import { EventEmitter } from 'events';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { FishjamClient } from '../FishjamClient';
-import { ReconnectManager } from '../reconnection';
+import { createReconnectConfig, ReconnectManager } from '../reconnection';
 import type { GenericMetadata } from '../types';
 
 function createMockClient() {
@@ -106,6 +106,16 @@ describe('ReconnectManager', () => {
       emitSocketClose('Invalid token');
 
       expect(manager.isReconnecting()).toBe(false);
+    });
+
+    test('does not reconnect when replaced by another client as this peer', () => {
+      createManager({ maxAttempts: 5, initialDelay: 1000, delay: 0 });
+
+      emitSocketClose('New client connected as this peer');
+
+      expect(manager.isReconnecting()).toBe(false);
+      vi.advanceTimersByTime(5000);
+      expect(connectFn).not.toHaveBeenCalled();
     });
   });
 
@@ -465,6 +475,80 @@ describe('ReconnectManager', () => {
 
       expect(reconnected).not.toHaveBeenCalled();
       expect(manager.isReconnecting()).toBe(true);
+    });
+  });
+
+  describe('track restore', () => {
+    test('addTracksOnReconnect defaults to true', () => {
+      expect(createReconnectConfig(true).addTracksOnReconnect).toBe(true);
+      expect(createReconnectConfig({}).addTracksOnReconnect).toBe(true);
+    });
+
+    test('skips ended tracks and still emits reconnected', async () => {
+      (client as unknown as { getLocalPeer: () => unknown }).getLocalPeer = () => ({
+        metadata: { peer: {} },
+        tracks: new Map([
+          [
+            'ended',
+            { track: { readyState: 'ended' }, metadata: {}, simulcastConfig: undefined, maxBandwidth: undefined },
+          ],
+          [
+            'live',
+            { track: { readyState: 'live' }, metadata: {}, simulcastConfig: undefined, maxBandwidth: undefined },
+          ],
+          ['muted', { track: null, metadata: {}, simulcastConfig: undefined, maxBandwidth: undefined }],
+        ]),
+      });
+      (client.addTrack as ReturnType<typeof vi.fn>).mockResolvedValue('new-id');
+      createManager({ maxAttempts: 3, initialDelay: 100, delay: 0, addTracksOnReconnect: true });
+      const reconnected = vi.fn();
+      client.on('reconnected', reconnected);
+      emitSocketClose('');
+      vi.advanceTimersByTime(100);
+
+      await manager.handleReconnect();
+
+      expect(client.addTrack).toHaveBeenCalledTimes(1);
+      expect(reconnected).toHaveBeenCalledTimes(1);
+    });
+
+    test('a failed addTrack does not block reconnected or other restores', async () => {
+      (client as unknown as { getLocalPeer: () => unknown }).getLocalPeer = () => ({
+        metadata: { peer: {} },
+        tracks: new Map([
+          [
+            'a',
+            {
+              track: { readyState: 'live' },
+              metadata: { type: 'a' },
+              simulcastConfig: undefined,
+              maxBandwidth: undefined,
+            },
+          ],
+          [
+            'b',
+            {
+              track: { readyState: 'live' },
+              metadata: { type: 'b' },
+              simulcastConfig: undefined,
+              maxBandwidth: undefined,
+            },
+          ],
+        ]),
+      });
+      (client.addTrack as ReturnType<typeof vi.fn>)
+        .mockRejectedValueOnce(new Error('add failed'))
+        .mockResolvedValueOnce('ok');
+      createManager({ maxAttempts: 3, initialDelay: 100, delay: 0, addTracksOnReconnect: true });
+      const reconnected = vi.fn();
+      client.on('reconnected', reconnected);
+      emitSocketClose('');
+      vi.advanceTimersByTime(100);
+
+      await manager.handleReconnect();
+
+      expect(client.addTrack).toHaveBeenCalledTimes(2);
+      expect(reconnected).toHaveBeenCalledTimes(1);
     });
   });
 });

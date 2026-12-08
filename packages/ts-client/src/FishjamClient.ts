@@ -38,11 +38,15 @@ import type {
   GenericMetadata,
   MessageEvents,
   Peer,
+  SignalingSocket,
   TrackMetadata,
 } from './types';
 import { packageVersion } from './version';
 
 const STATISTICS_INTERVAL = 10_000;
+
+/** Opening the socket (TCP, TLS and upgrade) gives up after this long. */
+const WEBSOCKET_CONNECT_TIMEOUT_MS = 10_000;
 
 const WEBSOCKET_PATH = 'socket/peer/websocket';
 
@@ -83,12 +87,14 @@ const WEBSOCKET_PATH = 'socket/peer/websocket';
 export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = GenericMetadata> extends (EventEmitter as {
   new <P, S>(): TypedEmitter<MessageEvents<P, S>>;
 })<PeerMetadata, ServerMetadata> {
-  private websocket: WebSocket | null = null;
+  private websocket: SignalingSocket | null = null;
   private webrtc: WebRTCEndpoint | null = null;
   private removeEventListeners: (() => void) | null = null;
   private debug: boolean;
   private logger: ReturnType<typeof getLogger>;
   private clientType: ClientType;
+  private readonly createWebSocket: (url: string) => SignalingSocket;
+  private connectTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
   public status: 'new' | 'initialized' = 'new';
 
@@ -105,6 +111,16 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
   private cameraStream = new MediaStream();
   private screenShareStream = new MediaStream();
   private trackIdToTrack: Map<string, [MediaStreamTrack | null, MediaStream]> = new Map();
+  /** Local track ids the app was told about (`localTrackAdded` without a matching remove). */
+  private announcedLocalTrackIds = new Set<string>();
+  /**
+   * Remotes of a session given up for reconnection. Reported as gone before the next `joined`
+   * so that snapshot is the only source of truth.
+   */
+  private staleRemote: {
+    peers: Peer<PeerMetadata, ServerMetadata>[];
+    components: Component[];
+  } | null = null;
 
   constructor(config?: CreateConfig) {
     super();
@@ -112,6 +128,7 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
     this.debug = !!config?.debug;
     this.logger = getLogger(this.debug);
     this.clientType = config?.clientType ?? 'web';
+    this.createWebSocket = config?.createWebSocket ?? ((url) => new WebSocket(url));
 
     this.reconnectManager = new ReconnectManager<PeerMetadata, ServerMetadata>(
       this,
@@ -147,6 +164,7 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
     this.emit('connectionStarted');
     const result = connectEventsHandler(this);
 
+    this.staleRemote = null;
     this.reconnectManager.reset(config.peerMetadata);
     this.connectConfig = config;
 
@@ -157,7 +175,9 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
 
   private async initConnection(peerMetadata: PeerMetadata): Promise<void> {
     if (this.status === 'initialized') {
-      this.disconnect();
+      // A reconnect attempt tears the old session down without `disconnected`; the app
+      // only hears that when the client leaves or reconnection gives up.
+      this.teardownSession({ emitDisconnected: !this.reconnectManager.isReconnecting() });
     }
 
     this.webrtc = new WebRTCEndpoint({
@@ -174,6 +194,11 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
     return `${url}/${WEBSOCKET_PATH}`;
   }
 
+  private clearConnectTimeout() {
+    if (this.connectTimeoutId) clearTimeout(this.connectTimeoutId);
+    this.connectTimeoutId = null;
+  }
+
   private initWebsocket(peerMetadata: PeerMetadata) {
     if (!this.connectConfig) throw Error('ConnectConfig is null');
 
@@ -181,10 +206,11 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
 
     const websocketUrl = this.getUrl(url);
 
-    this.websocket = new WebSocket(websocketUrl);
+    this.websocket = this.createWebSocket(websocketUrl);
     this.websocket.binaryType = 'arraybuffer';
 
     const socketOpenHandler = (event: Event) => {
+      this.clearConnectTimeout();
       this.emit('socketOpen', event);
 
       const sdkVersion = `${this.clientType}-${packageVersion}`;
@@ -193,10 +219,12 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
     };
 
     const socketErrorHandler = (event: Event) => {
+      this.clearConnectTimeout();
       this.emit('socketError', event);
     };
 
     const socketCloseHandler = (event: CloseEvent) => {
+      this.clearConnectTimeout();
       const reason = normalizeCloseReason(event.reason);
 
       if (isAuthError(reason)) {
@@ -242,7 +270,18 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
 
     this.websocket.addEventListener('message', messageHandler);
 
+    this.connectTimeoutId = setTimeout(() => {
+      this.connectTimeoutId = null;
+      const socket = this.websocket;
+      // Still opening: abort so the attempt fails instead of hanging on a dead network.
+      if (socket && socket.readyState === WebSocket.CONNECTING) {
+        this.logger.warn(`Socket connect timed out after ${WEBSOCKET_CONNECT_TIMEOUT_MS} ms`);
+        socket.close();
+      }
+    }, WEBSOCKET_CONNECT_TIMEOUT_MS);
+
     this.removeEventListeners = () => {
+      this.clearConnectTimeout();
       this.websocket?.removeEventListener('open', socketOpenHandler);
       this.websocket?.removeEventListener('error', socketErrorHandler);
       this.websocket?.removeEventListener('close', socketCloseHandler);
@@ -341,14 +380,29 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
         .filter((endpoint) => isComponent(endpoint))
         .map((component) => component as Component);
 
-      await this.reconnectManager.handleReconnect();
+      const wasReconnecting = this.reconnectManager.isReconnecting();
+
+      // Lost-session remotes first, then `joined` as the source of truth.
+      this.reportStaleRemoteGone();
+      this.emit('joined', peerId, peers, components);
+
+      if (wasReconnecting) {
+        // Old local track ids belonged to the lost session; report them gone before restore.
+        for (const trackId of [...this.announcedLocalTrackIds]) {
+          this.announcedLocalTrackIds.delete(trackId);
+          this.trackIdToTrack.delete(trackId);
+          this.emit('localTrackRemoved', { trackId });
+        }
+      }
 
       this.sendStatisticsInterval = setInterval(() => this.sendStatistics(), STATISTICS_INTERVAL);
 
-      this.emit('joined', peerId, peers, components);
+      // Restore live tracks (if configured), then emit `reconnected`.
+      await this.reconnectManager.handleReconnect();
     });
 
     this.webrtc?.on('disconnected', () => {
+      // Server removed the local peer. Not a reconnect teardown.
       this.emit('disconnected');
 
       clearInterval(this.sendStatisticsInterval);
@@ -423,14 +477,18 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
     });
     this.webrtc?.on('localTrackAdded', (event) => {
       this.trackIdToTrack.set(event.trackId, [event.track, event.stream]);
+      this.announcedLocalTrackIds.add(event.trackId);
       this.emit('localTrackAdded', event);
     });
     this.webrtc?.on('localTrackRemoved', (event) => {
-      const [track, stream] = this.trackIdToTrack.get(event.trackId)!;
+      const entry = this.trackIdToTrack.get(event.trackId);
+      if (entry) {
+        const [track, stream] = entry;
+        if (track) stream.removeTrack(track);
+        this.trackIdToTrack.delete(event.trackId);
+      }
 
-      if (track) stream.removeTrack(track);
-
-      this.trackIdToTrack.delete(event.trackId);
+      this.announcedLocalTrackIds.delete(event.trackId);
       this.emit('localTrackRemoved', event);
     });
     this.webrtc?.on('localTrackReplaced', (event) => {
@@ -829,6 +887,11 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
     return this.reconnectManager.isReconnecting();
   }
 
+  /** Whether the client re-publishes live local tracks after a successful reconnection. */
+  public getAddTracksOnReconnect() {
+    return this.reconnectManager.getAddTracksOnReconnect();
+  }
+
   /**
    * Tells the client that the device lost, regained or switched its network, so it can react at once instead of
    * waiting for the socket or ICE to fail. Does nothing when reconnection is disabled.
@@ -841,6 +904,38 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
   public handleNetworkChange(change: NetworkChange) {
     this.logger.debug(`Network ${change}`);
     this.reconnectManager.handleNetworkChange(change, this.isJoined);
+  }
+
+  /**
+   * Saves remotes of the current session so they can be reported as gone before the next `joined`.
+   * Called when a reconnection starts, while the WebRTC endpoint is still up.
+   */
+  private snapshotStaleRemote() {
+    if (!this.isJoined || this.staleRemote) return;
+    this.staleRemote = {
+      peers: Object.values(this.getRemotePeers()),
+      components: Object.values(this.getRemoteComponents()),
+    };
+  }
+
+  /** Emits `trackRemoved` / `peerLeft` / `componentRemoved` for the lost session's remotes. */
+  private reportStaleRemoteGone() {
+    const stale = this.staleRemote;
+    if (!stale) return;
+    this.staleRemote = null;
+
+    for (const peer of stale.peers) {
+      for (const track of peer.tracks.values()) {
+        this.emit('trackRemoved', track);
+      }
+      this.emit('peerLeft', peer);
+    }
+    for (const component of stale.components) {
+      for (const track of component.tracks.values()) {
+        this.emit('trackRemoved', track as FishjamTrackContext);
+      }
+      this.emit('componentRemoved', component);
+    }
   }
 
   public getDataChannelsReadiness() {
@@ -859,7 +954,7 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
   };
 
   // https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/readyState
-  private isOpen(websocket: WebSocket | null) {
+  private isOpen(websocket: SignalingSocket | null) {
     return websocket?.readyState === 1;
   }
 
@@ -985,9 +1080,28 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
    * ```
    */
   public disconnect() {
+    this.staleRemote = null;
+    this.teardownSession({ emitDisconnected: true });
+  }
+
+  /**
+   * Tears down the current socket and peer connection.
+   * @param emitDisconnected - false while a reconnection attempt replaces the session (no `disconnected` event).
+   */
+  private teardownSession({ emitDisconnected }: { emitDisconnected: boolean }) {
+    if (!emitDisconnected) {
+      this.snapshotStaleRemote();
+    }
+
+    clearInterval(this.sendStatisticsInterval);
+    this.sendStatisticsInterval = undefined;
+    this.clearConnectTimeout();
+
     try {
       this.webrtc?.removeAllListeners();
-      this.webrtc?.disconnect();
+      if (emitDisconnected) {
+        this.webrtc?.disconnect();
+      }
       this.webrtc?.cleanUp();
     } catch (e) {
       this.logger.warn(e);
@@ -1003,7 +1117,10 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
     this.cameraStream = new MediaStream();
     this.screenShareStream = new MediaStream();
     this.trackIdToTrack.clear();
-    this.emit('disconnected');
+    if (emitDisconnected) {
+      this.announcedLocalTrackIds.clear();
+      this.emit('disconnected');
+    }
   }
 
   public cleanup() {

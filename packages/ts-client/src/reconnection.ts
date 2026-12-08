@@ -2,7 +2,7 @@ import type { Endpoint } from '@fishjam-cloud/webrtc-client';
 
 import { isAuthError, normalizeCloseReason } from './auth';
 import type { FishjamClient } from './FishjamClient';
-import { isJoinError } from './guards';
+import { isJoinError, isSessionEnded } from './guards';
 import type { NetworkChange } from './networkChangeDetector';
 import type { MessageEvents, Metadata, TrackMetadata } from './types';
 
@@ -24,7 +24,7 @@ export type ReconnectConfig = {
    */
   delay?: number;
   /*
-   * default: false
+   * default: true
    */
   addTracksOnReconnect?: boolean;
   /*
@@ -49,7 +49,7 @@ const DEFAULT_RECONNECT_CONFIG: Required<ReconnectConfig> = {
   maxAttempts: 3,
   initialDelay: 500,
   delay: 500,
-  addTracksOnReconnect: false,
+  addTracksOnReconnect: true,
   offlineTimeout: 60_000,
 };
 
@@ -101,7 +101,10 @@ export class ReconnectManager<PeerMetadata, ServerMetadata> {
 
     const onSocketClose: MessageEvents<PeerMetadata, ServerMetadata>['socketClose'] = (event) => {
       const reason = normalizeCloseReason(event.reason);
-      if (isAuthError(reason) || isJoinError(reason)) {
+      // Auth, join, and session-ended closes are terminal. In particular,
+      // "new client connected as this peer" must not reconnect, or two clients
+      // sharing a peer token kick each other forever.
+      if (isAuthError(reason) || isJoinError(reason) || isSessionEnded(reason)) {
         this.abortReconnection();
         return;
       }
@@ -118,6 +121,10 @@ export class ReconnectManager<PeerMetadata, ServerMetadata> {
 
   public isReconnecting(): boolean {
     return this.status === 'reconnecting';
+  }
+
+  public getAddTracksOnReconnect(): boolean {
+    return this.reconnectConfig.addTracksOnReconnect;
   }
 
   public reset(initialPeerMetadata: PeerMetadata) {
@@ -278,17 +285,23 @@ export class ReconnectManager<PeerMetadata, ServerMetadata> {
     const generation = this.generation;
 
     if (this.online && this.lastLocalEndpoint && this.reconnectConfig.addTracksOnReconnect) {
-      for await (const element of this.lastLocalEndpoint.tracks) {
-        const [_, track] = element;
-        if (!track.track || track.track.readyState !== 'live') return;
-
-        await this.client.addTrack(
-          track.track,
-          track.metadata as TrackMetadata,
-          track.simulcastConfig,
-          track.maxBandwidth,
-        );
-      }
+      // Restore every live track together so they share one negotiation. Skip muted or ended tracks;
+      // a failed addTrack must not stop the others or block `reconnected`.
+      await Promise.all(
+        [...this.lastLocalEndpoint.tracks.values()].map(async (track) => {
+          if (!track.track || track.track.readyState !== 'live') return;
+          try {
+            await this.client.addTrack(
+              track.track,
+              track.metadata as TrackMetadata,
+              track.simulcastConfig,
+              track.maxBandwidth,
+            );
+          } catch {
+            // Ignore: one failed restore must not abort the reconnection.
+          }
+        }),
+      );
     }
 
     // The attempt was lost or replaced while its tracks were restored.

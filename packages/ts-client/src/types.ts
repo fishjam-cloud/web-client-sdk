@@ -252,6 +252,15 @@ export interface ConnectConfig<PeerMetadata> {
   url: string;
 }
 
+/**
+ * Minimal socket surface used for signaling. React Native can supply a socket that sends
+ * WebSocket protocol pings; the browser uses `globalThis.WebSocket`.
+ */
+export type SignalingSocket = Pick<
+  WebSocket,
+  'readyState' | 'binaryType' | 'send' | 'close' | 'addEventListener' | 'removeEventListener'
+>;
+
 export type CreateConfig = {
   reconnect?: ReconnectConfig | boolean;
   /**
@@ -261,4 +270,10 @@ export type CreateConfig = {
 
   /** Type of client used */
   clientType?: ClientType;
+
+  /**
+   * Opens the signaling socket. Defaults to `new WebSocket(url)`.
+   * React Native passes a socket that pings every 15 s and closes when a pong is missing.
+   */
+  createWebSocket?: (url: string) => SignalingSocket;
 };
