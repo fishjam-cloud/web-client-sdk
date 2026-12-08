@@ -29,7 +29,7 @@ private let firstTrackTimeout: TimeInterval = 10
 /// `videoTrack` with `VideoView`. Audio plays on its own. If the connection drops after it was established, the viewer
 /// disconnects. Call `disconnect()` when the screen goes away.
 ///
-/// On a device the viewer uses the same call audio session as a room. WebRTC's audio unit
+/// The viewer uses the same call audio session as a room. WebRTC's audio unit
 /// does not play through a media-only session.
 @MainActor
 public final class LivestreamViewer: ObservableObject {
