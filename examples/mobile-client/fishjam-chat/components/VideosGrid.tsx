@@ -7,11 +7,13 @@ import {
   useVAD,
   Variant,
 } from '@fishjam-cloud/react-native-client';
-import React, { memo, useMemo } from 'react';
+import { useStatistics } from '@fishjam-cloud/react-client/debug';
+import React, { memo, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BrandColors } from '../utils/Colors';
 import { getPeerName } from '../utils/peerName';
+import { inboundVideoBytes, kilobitsPerSecond } from '../utils/receivedRate';
 import NoCameraView from './NoCameraView';
 
 export type VideoFit = 'cover' | 'contain';
@@ -46,12 +48,7 @@ const TrackTile = ({
     track?.stream && !track?.metadata?.paused ? track.stream : null;
 
   return (
-    // Accessible with a label so UI tests can find the tile; on its own the
-    // testID does not reach the accessibility tree.
     <View
-      accessible
-      accessibilityLabel={accessibilityLabel}
-      testID={testID}
       style={[
         styles.videoWrapper,
         {
@@ -65,24 +62,74 @@ const TrackTile = ({
         },
       ]}>
       {mediaStream ? (
-        <RTCView
-          mediaStream={mediaStream}
-          objectFit={fit}
-          style={styles.video}
-          pip={{
-            enabled: !!isSelfCamera,
-            startAutomatically: true,
-            stopAutomatically: true,
-            allowsCameraInBackground: true,
-          }}
-          mirror={mirror}
-        />
+        // Accessible with a label so UI tests can find the video; on its own
+        // the testID does not reach the accessibility tree.
+        <View
+          accessible
+          accessibilityLabel={accessibilityLabel}
+          testID={testID}
+          style={styles.video}>
+          <RTCView
+            mediaStream={mediaStream}
+            objectFit={fit}
+            style={styles.video}
+            pip={{
+              enabled: !!isSelfCamera,
+              startAutomatically: true,
+              stopAutomatically: true,
+              allowsCameraInBackground: true,
+            }}
+            mirror={mirror}
+          />
+        </View>
       ) : (
         <View style={styles.noVideoContainer}>
-          <Text style={styles.noVideoText}>No video</Text>
+          <Text
+            accessible={false}
+            style={styles.noVideoText}
+            testID={`${testID}-placeholder`}>
+            No video
+          </Text>
         </View>
       )}
     </View>
+  );
+};
+
+const ReceivedRate = ({ track }: { track: RemoteTrack }) => {
+  const { getStatistics } = useStatistics();
+  const [label, setLabel] = useState('Measuring...');
+  const webrtcTrackId = track.track?.id;
+
+  useEffect(() => {
+    let previous: { bytes: number; at: number } | null = null;
+    const interval = setInterval(async () => {
+      const report = await getStatistics();
+      const bytes = inboundVideoBytes(report, webrtcTrackId);
+      const at = Date.now();
+      let rate: number | null = null;
+      if (bytes !== null && previous) {
+        rate = kilobitsPerSecond(
+          previous.bytes,
+          bytes,
+          (at - previous.at) / 1000,
+        );
+      }
+      if (report.size === 0) setLabel('No stats yet');
+      else if (bytes === null) setLabel('No video stats');
+      else setLabel(rate === null ? 'Measuring...' : `${rate} kb/s`);
+      if (bytes !== null) previous = { bytes, at };
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [getStatistics, webrtcTrackId]);
+
+  return (
+    <Text
+      accessible={false}
+      style={styles.receivedQualityLabel}
+      testID="received-kbps">
+      {label}
+    </Text>
   );
 };
 
@@ -224,6 +271,7 @@ const RemotePeerTracks = memo(function RemotePeerTracks({
         />
         <PeerName name={name} testID="remote-name" />
         <MutedLabels peer={peer} />
+        {peer.cameraTrack && <ReceivedRate track={peer.cameraTrack} />}
         {peer.cameraTrack && <VariantControls track={peer.cameraTrack} />}
       </View>
       {peer.screenShareVideoTrack && (

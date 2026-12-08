@@ -1,4 +1,5 @@
 import {
+  JoinRoomError,
   RTCView,
   useCamera,
   useConnection,
@@ -148,8 +149,13 @@ export default function PreviewScreen() {
       });
     } catch (err) {
       console.error('Failed to join room:', err);
-      const reason = errorMessage(err);
-      setError(`Failed to join room: ${reason}`);
+      // JoinRoomError already reads "Failed to join the room: …".
+      const message = errorMessage(err);
+      setError(
+        err instanceof JoinRoomError
+          ? message
+          : `Failed to join room: ${message}`,
+      );
     } finally {
       setIsJoining(false);
     }
