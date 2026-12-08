@@ -67,6 +67,9 @@ extension MediaSession {
         connection.setRemoteDescription(session) { error in
             if let error {
                 FishjamLog.error("Fishjam setRemoteDescription failed: \(error.localizedDescription)")
+                self.enqueue {
+                    self.core()?.setRemoteDescriptionFailed(error: error.localizedDescription)
+                }
                 return
             }
             self.enqueue {
