@@ -115,13 +115,19 @@ export default function RoomScreen() {
             contentContainerStyle={styles.container}
             keyboardShouldPersistTaps="handled">
             {connectionError ? (
-              <Text style={styles.errorMessage} testID="status">
+              <Text
+                accessible={false}
+                style={styles.errorMessage}
+                testID="status">
                 {connectionError}
               </Text>
             ) : (
               <View style={styles.statusRow}>
                 <Text style={styles.statusText}>Status:</Text>
-                <Text style={styles.statusText} testID="status">
+                <Text
+                  accessible={false}
+                  style={styles.statusText}
+                  testID="status">
                   {peerStatus}
                 </Text>
               </View>

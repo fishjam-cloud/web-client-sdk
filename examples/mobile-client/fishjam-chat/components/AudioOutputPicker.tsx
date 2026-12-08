@@ -85,7 +85,10 @@ export default function AudioOutputPicker({
       <Pressable style={styles.backdrop} onPress={onClose}>
         <View style={styles.dialog} testID="audio-output-dialog">
           <Text style={styles.title}>Audio output</Text>
-          <Text style={styles.current} testID="audio-output-current">
+          <Text
+            accessible={false}
+            style={styles.current}
+            testID="audio-output-current">
             Now: {audioOutputLabel(currentAudioOutput)}
           </Text>
           {choices.length === 0 && <Text>No audio outputs</Text>}

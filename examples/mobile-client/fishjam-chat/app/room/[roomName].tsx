@@ -310,8 +310,18 @@ export default function RoomScreen() {
           (or the last error), so tests can match its text exactly. */}
       <View style={styles.statusRow}>
         {!notice && <Text style={styles.status}>Status:</Text>}
-        <Text style={styles.status} testID="status">
+        <Text accessible={false} style={styles.status} testID="status">
           {notice ?? peerStatus}
+        </Text>
+      </View>
+      <View style={styles.statusRow}>
+        <Text style={styles.status}>Camera:</Text>
+        <Text accessible={false} style={styles.status} testID="camera-name">
+          {currentCamera
+            ? isFrontCamera(currentCamera)
+              ? 'Front'
+              : 'Back'
+            : 'No camera'}
         </Text>
       </View>
       <NameForm

@@ -86,7 +86,10 @@ export default function LivestreamScreen() {
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView behavior="height" style={styles.container}>
           {connectionError && (
-            <Text style={styles.errorMessage} testID="livestream-error">
+            <Text
+              accessible={false}
+              style={styles.errorMessage}
+              testID="livestream-error">
               {connectionError}
             </Text>
           )}

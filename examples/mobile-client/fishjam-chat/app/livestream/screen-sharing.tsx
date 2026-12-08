@@ -101,7 +101,10 @@ export default function LivestreamScreenSharingScreen() {
     <HeaderSafeArea style={styles.container}>
       <View style={styles.box}>
         {error && (
-          <Text style={styles.errorText} testID="screen-sharing-error">
+          <Text
+            accessible={false}
+            style={styles.errorText}
+            testID="screen-sharing-error">
             Error: {error}
           </Text>
         )}
@@ -131,7 +134,10 @@ export default function LivestreamScreenSharingScreen() {
           />
         )}
 
-        <Text style={styles.statusText} testID="screen-sharing-status">
+        <Text
+          accessible={false}
+          style={styles.statusText}
+          testID="screen-sharing-status">
           Status: {isScreenSharing ? 'Streaming' : 'Not streaming'}
         </Text>
       </View>

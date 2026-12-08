@@ -32,6 +32,7 @@ const TrackTile = ({
   mirror,
   fit,
   testID,
+  accessibilityLabel,
 }: {
   track: Track | null;
   speaking: boolean;
@@ -39,12 +40,17 @@ const TrackTile = ({
   mirror: boolean;
   fit: VideoFit;
   testID: string;
+  accessibilityLabel: string;
 }) => {
   const mediaStream =
     track?.stream && !track?.metadata?.paused ? track.stream : null;
 
   return (
+    // Accessible with a label so UI tests can find the tile; on its own the
+    // testID does not reach the accessibility tree.
     <View
+      accessible
+      accessibilityLabel={accessibilityLabel}
       testID={testID}
       style={[
         styles.videoWrapper,
@@ -81,7 +87,11 @@ const TrackTile = ({
 };
 
 const PeerName = ({ name, testID }: { name: string; testID: string }) => (
-  <Text style={styles.peerName} numberOfLines={1} testID={testID}>
+  <Text
+    accessible={false}
+    style={styles.peerName}
+    numberOfLines={1}
+    testID={testID}>
     {name}
   </Text>
 );
@@ -90,7 +100,10 @@ const VariantControls = ({ track }: { track: RemoteTrack }) => (
   <View style={styles.qualityControls}>
     <View style={styles.variantsRow}>
       <Text style={styles.receivedQualityLabel}>Received variant:</Text>
-      <Text style={styles.receivedQualityLabel} testID="variant">
+      <Text
+        accessible={false}
+        style={styles.receivedQualityLabel}
+        testID="variant">
         {getVariantLabel(track.encoding)}
       </Text>
     </View>
@@ -130,12 +143,12 @@ const MutedLabels = ({
 }) => (
   <>
     {peer.cameraTrack?.metadata?.paused && (
-      <Text style={styles.mutedLabel} testID="remote-muted">
+      <Text accessible={false} style={styles.mutedLabel} testID="remote-muted">
         Camera muted
       </Text>
     )}
     {peer.microphoneTrack?.metadata?.paused && (
-      <Text style={styles.mutedLabel} testID="remote-muted">
+      <Text accessible={false} style={styles.mutedLabel} testID="remote-muted">
         Mic muted
       </Text>
     )}
@@ -168,6 +181,7 @@ const LocalPeerTracks = memo(function LocalPeerTracks({
           mirror={mirror}
           fit={fit}
           testID="local-video"
+          accessibilityLabel="Local video"
         />
         <PeerName name={name} testID="local-name" />
       </View>
@@ -179,6 +193,7 @@ const LocalPeerTracks = memo(function LocalPeerTracks({
             mirror={false}
             fit="contain"
             testID="local-screen-share"
+            accessibilityLabel="Local screen share"
           />
           <PeerName name={`${name} (screen)`} testID="local-screen-name" />
         </View>
@@ -205,6 +220,7 @@ const RemotePeerTracks = memo(function RemotePeerTracks({
           mirror={mirror}
           fit={fit}
           testID="remote-video"
+          accessibilityLabel="Remote video"
         />
         <PeerName name={name} testID="remote-name" />
         <MutedLabels peer={peer} />
@@ -218,6 +234,7 @@ const RemotePeerTracks = memo(function RemotePeerTracks({
             mirror={false}
             fit="contain"
             testID="remote-screen-share"
+            accessibilityLabel="Remote screen share"
           />
           <PeerName name={`${name} (screen)`} testID="remote-screen-name" />
         </View>

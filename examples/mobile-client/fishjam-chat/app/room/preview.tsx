@@ -19,8 +19,18 @@ import { useMediaPermissions } from '../../hooks/useMediaPermissions';
 import HeaderSafeArea from '../../components/HeaderSafeArea';
 import { BrandColors } from '../../utils/Colors';
 import { errorMessage } from '../../utils/errorMessage';
+import {
+  INIT_STATUS_FAILED,
+  INIT_STATUS_PERMISSION_DENIED,
+  INIT_STATUS_STARTING,
+  initStatusText,
+} from '../../utils/initStatus';
 import { type ChatPeerMetadata, chatPeerMetadata } from '../../utils/peerName';
 import { parseCodec, parseRoomType } from '../../utils/roomOptions';
+
+// initializeDevices reports already_initialized when the preview opens again
+// after a call, so keep the first result for the init-status text.
+let lastInitStatus = INIT_STATUS_STARTING;
 
 export default function PreviewScreen() {
   const params = useLocalSearchParams<{
@@ -62,23 +72,32 @@ export default function PreviewScreen() {
   const [isInitialized, setIsInitialized] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [initStatus, setInitStatus] = useState(lastInitStatus);
 
   const hasJoinedRef = useRef(false);
+
+  const reportInitStatus = useCallback((text: string) => {
+    lastInitStatus = text;
+    setInitStatus(text);
+  }, []);
 
   useEffect(() => {
     if (!permissionsGranted) return;
 
     const setup = async () => {
       try {
-        await initializeDevices({
+        const result = await initializeDevices({
           enableVideo: !isAudioOnly,
           enableAudio: true,
         });
+        const status = initStatusText(result, !isAudioOnly);
+        if (status) reportInitStatus(status);
         if (!isAudioOnly) await startCamera();
         await startMicrophone();
         setIsInitialized(true);
       } catch (err) {
         console.error('Failed to initialize devices:', err);
+        reportInitStatus(INIT_STATUS_FAILED);
         setError('Failed to initialize camera/microphone');
       }
     };
@@ -147,13 +166,20 @@ export default function PreviewScreen() {
   return (
     <HeaderSafeArea style={styles.container}>
       {error && (
-        <Text style={styles.errorText} testID="status">
+        <Text accessible={false} style={styles.errorText} testID="status">
           {error}
         </Text>
       )}
 
       <Text style={styles.roomHeading}>{roomName}</Text>
       {isAudioOnly && <Text style={styles.loadingText}>Audio-only room</Text>}
+      {/* On iOS a Text exposes its testID to UI tests only when it is not
+          `accessible`; Android does not care. Same for the other test texts. */}
+      <Text accessible={false} style={styles.initStatus} testID="init-status">
+        {permissionsGranted === false
+          ? INIT_STATUS_PERMISSION_DENIED
+          : initStatus}
+      </Text>
 
       <View style={styles.cameraPreview}>
         {!isInitialized ? (
@@ -284,6 +310,11 @@ const styles = StyleSheet.create({
     marginTop: 12,
     fontSize: 14,
     color: BrandColors.darkBlue100,
+  },
+  initStatus: {
+    fontSize: 12,
+    color: BrandColors.darkBlue80,
+    marginBottom: 8,
   },
   mediaButtonsWrapper: {
     flexDirection: 'row',

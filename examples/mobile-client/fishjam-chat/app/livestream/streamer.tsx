@@ -107,7 +107,10 @@ export default function LivestreamStreamerScreen() {
     <HeaderSafeArea style={styles.container}>
       <View style={styles.box}>
         {error && (
-          <Text style={styles.errorText} testID="streamer-error">
+          <Text
+            accessible={false}
+            style={styles.errorText}
+            testID="streamer-error">
             Error: {error}
           </Text>
         )}
@@ -142,7 +145,10 @@ export default function LivestreamStreamerScreen() {
             testID={isConnected ? 'streamer-stop' : 'streamer-start'}
           />
         )}
-        <Text style={styles.statusText} testID="streamer-status">
+        <Text
+          accessible={false}
+          style={styles.statusText}
+          testID="streamer-status">
           Status:{' '}
           {isConnected
             ? 'Streaming'

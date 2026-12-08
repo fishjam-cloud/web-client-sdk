@@ -47,7 +47,10 @@ export default function LivestreamViewerScreen() {
     <HeaderSafeArea style={styles.container}>
       <View style={styles.box}>
         {error && (
-          <Text style={styles.errorText} testID="livestream-error">
+          <Text
+            accessible={false}
+            style={styles.errorText}
+            testID="livestream-error">
             Error: {error}
           </Text>
         )}
@@ -69,7 +72,10 @@ export default function LivestreamViewerScreen() {
             </View>
           )}
         </View>
-        <Text style={styles.statusText} testID="livestream-status">
+        <Text
+          accessible={false}
+          style={styles.statusText}
+          testID="livestream-status">
           Status: {isConnected ? 'Connected' : 'Disconnected'}
         </Text>
       </View>
