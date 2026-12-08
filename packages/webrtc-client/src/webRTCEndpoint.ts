@@ -56,6 +56,11 @@ export class WebRTCEndpoint extends (EventEmitter as new () => TypedEmitter<Requ
   public connectionManager?: ConnectionManager;
 
   private clearConnectionCallbacks: (() => void) | null = null;
+  /** ICE `disconnected` while an offer is in flight: send `renegotiateTracks` after the answer. */
+  private iceRestartPending = false;
+  /** ICE still `disconnected` after this long is treated as a connection failure. */
+  private iceDisconnectedTimeoutMs = 3_000;
+  private iceDisconnectedTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(props: WebRTCEndpointProps = {}) {
     super();
@@ -368,6 +373,12 @@ export class WebRTCEndpoint extends (EventEmitter as new () => TypedEmitter<Requ
       await this.connectionManager.setRemoteDescription({ sdp: data.sdp, type: 'answer' });
     } catch (err) {
       this.logger.error(err);
+    }
+
+    // ICE asked for a restart while this offer was in flight; send it now that the cycle ended.
+    if (this.iceRestartPending) {
+      this.iceRestartPending = false;
+      this.sendMediaEvent({ renegotiateTracks: MediaEvent_RenegotiateTracks.create() });
     }
   };
 
@@ -749,6 +760,9 @@ export class WebRTCEndpoint extends (EventEmitter as new () => TypedEmitter<Requ
    * Cleans up {@link WebRTCEndpoint} instance.
    */
   public cleanUp = () => {
+    this.clearIceDisconnectedTimer();
+    this.iceRestartPending = false;
+
     if (this.connectionManager) {
       this.clearConnectionCallbacks?.();
       this.connectionManager?.getConnection().close();
@@ -762,6 +776,11 @@ export class WebRTCEndpoint extends (EventEmitter as new () => TypedEmitter<Requ
 
     this.connectionManager = undefined;
   };
+
+  private clearIceDisconnectedTimer() {
+    if (this.iceDisconnectedTimer) clearTimeout(this.iceDisconnectedTimer);
+    this.iceDisconnectedTimer = null;
+  }
 
   private getTrackId(uuid: string): string {
     return `${this.getEndpointId()}:${uuid}`;
@@ -894,14 +913,36 @@ export class WebRTCEndpoint extends (EventEmitter as new () => TypedEmitter<Requ
   };
 
   private onIceConnectionStateChange = (event: Event) => {
-    switch (this.localTrackManager.connection?.getConnection().iceConnectionState) {
-      case 'disconnected':
+    const iceState = this.localTrackManager.connection?.getConnection().iceConnectionState;
+    switch (iceState) {
+      case 'disconnected': {
         this.logger.warn('ICE connection: disconnected');
-        // Requesting renegotiation on ICE connection state failed fixes RTCPeerConnection
-        // when the user changes their WiFi network.
-        this.sendMediaEvent({ renegotiateTracks: MediaEvent_RenegotiateTracks.create() });
+        const signalingState = this.localTrackManager.connection?.getConnection().signalingState;
+        // An offer already out: remember one restart and send it after the answer.
+        // Otherwise request renegotiation now.
+        if (signalingState === 'have-local-offer') {
+          this.iceRestartPending = true;
+        } else {
+          this.sendMediaEvent({ renegotiateTracks: MediaEvent_RenegotiateTracks.create() });
+        }
+        // The OS may take tens of seconds to report `failed`; do not wait that long.
+        this.iceDisconnectedTimer ??= setTimeout(() => {
+          this.iceDisconnectedTimer = null;
+          if (this.localTrackManager.connection?.getConnection().iceConnectionState === 'disconnected') {
+            this.emit('connectionError', {
+              message: `ICE connection disconnected for ${this.iceDisconnectedTimeoutMs} ms`,
+              event,
+            });
+          }
+        }, this.iceDisconnectedTimeoutMs);
+        break;
+      }
+      case 'connected':
+      case 'completed':
+        this.clearIceDisconnectedTimer();
         break;
       case 'failed':
+        this.clearIceDisconnectedTimer();
         this.emit('connectionError', {
           message: 'ICE connection failed',
           event,
