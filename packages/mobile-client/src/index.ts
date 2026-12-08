@@ -9,12 +9,13 @@
 /* eslint-disable import/first */
 // TODO: FCE-2464 Investigate order
 import './webrtc-polyfill';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   FishjamProvider as ReactClientFishjamProvider,
   type FishjamProviderProps as ReactClientFishjamProviderProps,
 } from '@fishjam-cloud/react-client';
-import { FishjamClient } from '@fishjam-cloud/ts-client';
+import { FishjamClient, getLogger, NetworkChangeDetector } from '@fishjam-cloud/ts-client';
+import { netInfoNetworkSource } from './networkMonitor';
 
 export { RTCView, RTCPIPView, type RTCVideoViewProps, type RTCPIPViewProps } from './overrides/RTCView';
 export {
@@ -155,7 +156,33 @@ export type {
 // persistLastDevice is not supported on mobile
 export type FishjamProviderProps = Omit<ReactClientFishjamProviderProps, 'persistLastDevice' | 'fishjamClient'>;
 export function FishjamProvider(props: FishjamProviderProps) {
-  const fishjamClient = new FishjamClient({ reconnect: props.reconnect, debug: props.debug, clientType: 'mobile' });
+  const fishjamClientRef = useRef<FishjamClient | null>(null);
+  fishjamClientRef.current ??= new FishjamClient({
+    reconnect: props.reconnect,
+    debug: props.debug,
+    clientType: 'mobile',
+  });
+  const fishjamClient = fishjamClientRef.current;
+
+  const isReconnectEnabled = props.reconnect !== false;
+  const debug = props.debug ?? false;
+
+  // Watch the OS network so a lost or switched network starts a reconnection right away,
+  // instead of waiting for the socket or ICE to fail.
+  useEffect(() => {
+    if (!isReconnectEnabled) return;
+
+    const detector = new NetworkChangeDetector(netInfoNetworkSource, getLogger(debug), (change) =>
+      fishjamClient.handleNetworkChange(change),
+    );
+    detector.start().then((isOnline) => {
+      // The baseline is not a change; tell the client only if the device already starts offline.
+      if (isOnline === false) fishjamClient.handleNetworkChange('lost');
+    });
+
+    return () => detector.stop();
+  }, [fishjamClient, isReconnectEnabled, debug]);
+
   return React.createElement(ReactClientFishjamProvider, {
     ...props,
     persistLastDevice: false,
