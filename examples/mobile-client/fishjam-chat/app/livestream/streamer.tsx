@@ -9,9 +9,9 @@ import {
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '../../components';
+import HeaderSafeArea from '../../components/HeaderSafeArea';
 import { BrandColors } from '../../utils/Colors';
 import { changeFishjamId } from '../../utils/fishjamIdStore';
 
@@ -104,9 +104,16 @@ export default function LivestreamStreamerScreen() {
   }, [disconnect]);
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <HeaderSafeArea style={styles.container}>
       <View style={styles.box}>
-        {error && <Text style={styles.errorText}>Error: {error}</Text>}
+        {error && (
+          <Text
+            accessible={false}
+            style={styles.errorText}
+            testID="streamer-error">
+            Error: {error}
+          </Text>
+        )}
         <Text style={styles.roomHeading}>{roomName}</Text>
         <View style={styles.videoView}>
           {cameraStream ? (
@@ -115,6 +122,7 @@ export default function LivestreamStreamerScreen() {
               mediaStream={cameraStream}
               objectFit="cover"
               mirror={true}
+              testID="streamer-preview"
             />
           ) : (
             <View style={styles.placeholder}>
@@ -134,9 +142,13 @@ export default function LivestreamStreamerScreen() {
             title={isConnected ? 'Stop Streaming' : 'Start Streaming'}
             onPress={isConnected ? handleDisconnect : handleConnect}
             disabled={!isInitialized}
+            testID={isConnected ? 'streamer-stop' : 'streamer-start'}
           />
         )}
-        <Text style={styles.statusText}>
+        <Text
+          accessible={false}
+          style={styles.statusText}
+          testID="streamer-status">
           Status:{' '}
           {isConnected
             ? 'Streaming'
@@ -145,7 +157,7 @@ export default function LivestreamStreamerScreen() {
               : 'Not streaming'}
         </Text>
       </View>
-    </SafeAreaView>
+    </HeaderSafeArea>
   );
 }
 

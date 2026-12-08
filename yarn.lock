@@ -13481,6 +13481,7 @@ __metadata:
   resolution: "fishjam-chat@workspace:examples/mobile-client/fishjam-chat"
   dependencies:
     "@babel/plugin-transform-class-static-block": "npm:^7.28.3"
+    "@fishjam-cloud/react-client": "workspace:*"
     "@fishjam-cloud/react-native-client": "workspace:*"
     "@fishjam-cloud/react-native-worklets": "npm:0.12.1"
     "@fishjam-cloud/video-effects": "npm:0.1.3"
