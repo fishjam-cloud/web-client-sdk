@@ -10,6 +10,29 @@ final class SandboxApiTests: XCTestCase {
         }
     }
 
+    func testPeerTokenTrimsATrailingSlash() throws {
+        let url = try sandboxPeerTokenURL(
+            sandboxApiUrl: "https://sandbox.test/api/",
+            roomName: "room",
+            peerName: "bob"
+        )
+        XCTAssertEqual(url.path, "/api")
+    }
+
+    func testANetworkErrorIsASandboxError() async {
+        URLProtocol.registerClass(SandboxNetworkErrorProtocol.self)
+        defer { URLProtocol.unregisterClass(SandboxNetworkErrorProtocol.self) }
+        let api = SandboxApi(sandboxApiUrl: "https://sandbox.test/api")
+        do {
+            _ = try await api.getSandboxPeerToken(roomName: "room", peerName: "bob")
+            XCTFail("should throw")
+        } catch let error as SandboxError {
+            XCTAssertTrue(error.message.contains("Could not reach the Sandbox API"))
+        } catch {
+            XCTFail("expected SandboxError, got \(error)")
+        }
+    }
+
     func testPeerTokenBuildsTheQuery() throws {
         let url = try sandboxPeerTokenURL(
             sandboxApiUrl: "https://sandbox.test/api",
@@ -171,6 +194,18 @@ final class SandboxApiTests: XCTestCase {
     private func query(_ items: [URLQueryItem], _ name: String) -> String? {
         items.first { $0.name == name }?.value
     }
+}
+
+private final class SandboxNetworkErrorProtocol: URLProtocol {
+    override static func canInit(with request: URLRequest) -> Bool { true }
+
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+    }
+
+    override func stopLoading() {}
 }
 
 private func sandboxMessage(_ error: Error) -> String {

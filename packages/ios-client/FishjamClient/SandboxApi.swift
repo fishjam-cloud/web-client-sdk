@@ -43,6 +43,8 @@ public struct SandboxError: Error, LocalizedError, Equatable, Sendable {
 /// own backend creates the peer and gives the app its token.
 ///
 /// Get a URL at https://fishjam.io/app/sandbox.
+///
+/// A request that cannot reach the server throws `SandboxError`.
 public struct SandboxApi: Sendable {
     /// Sandbox API URL from the Fishjam dashboard.
     public let sandboxApiUrl: String
@@ -101,7 +103,7 @@ public struct SandboxApi: Sendable {
 }
 
 let sandboxMissingURLMessage =
-    "useSandbox requires a sandboxApiUrl, you can get it at: https://fishjam.io/app/sandbox"
+    "SandboxApi needs a valid http(s) sandboxApiUrl. Get one at https://fishjam.io/app/sandbox"
 
 func sandboxPeerTokenURL(
     sandboxApiUrl: String,
@@ -233,16 +235,14 @@ private func sandboxURL(
     guard var components = URLComponents(url: try sandboxBaseURL(sandboxApiUrl), resolvingAgainstBaseURL: false) else {
         throw SandboxError(message: sandboxMissingURLMessage)
     }
-    if !pathSegments.isEmpty {
-        var path = components.percentEncodedPath
-        if path.hasSuffix("/") {
-            path.removeLast()
-        }
-        for segment in pathSegments {
-            path += "/" + sandboxEncodedPathSegment(segment)
-        }
-        components.percentEncodedPath = path
+    var path = components.percentEncodedPath
+    if path.hasSuffix("/") {
+        path.removeLast()
     }
+    for segment in pathSegments {
+        path += "/" + sandboxEncodedPathSegment(segment)
+    }
+    components.percentEncodedPath = path
     var items = components.queryItems ?? []
     for name in query.keys.sorted() {
         items.removeAll { $0.name == name }
@@ -262,7 +262,13 @@ private func sandboxEncodedPathSegment(_ segment: String) -> String {
 }
 
 private func sandboxGet(_ url: URL) async throws -> (status: Int, body: Data) {
-    let (data, response) = try await URLSession.shared.data(from: url)
+    let data: Data
+    let response: URLResponse
+    do {
+        (data, response) = try await URLSession.shared.data(from: url)
+    } catch let error as URLError where error.code != .cancelled {
+        throw SandboxError(message: "Could not reach the Sandbox API: \(error.localizedDescription)")
+    }
     guard let http = response as? HTTPURLResponse else {
         throw SandboxError(message: "Sandbox API returned a non-HTTP response")
     }
