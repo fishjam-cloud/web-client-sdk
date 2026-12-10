@@ -106,8 +106,9 @@ extension Notification.Name {
 /// Start a session after joining a room and end it after leaving, or set `FishjamClient.callKitConfig`
 /// to have the client do both. Listen to `events` to apply mute, hold and end from the system UI.
 ///
-/// The app's `Info.plist` must add `audio` and `voip` to `UIBackgroundModes`. A video call keeps the
-/// camera running in the background on iOS 16 and newer. On iOS 16 and 17 this also needs the
+/// The app's `Info.plist` must add `audio` and `voip` to `UIBackgroundModes`. In the background iOS
+/// pauses the camera, so a video call sends only audio. The camera keeps running only in Picture in
+/// Picture, which on iOS 16 and 17 needs the
 /// `com.apple.developer.avfoundation.multitasking-camera-access` entitlement.
 ///
 /// The CallKit audio session never activates on the simulator.
@@ -221,6 +222,8 @@ public final class CallKit: NSObject, @unchecked Sendable {
         action.isVideo = config.isVideo
         action.contactIdentifier = config.displayName
 
+        // Creating the provider registers this app with CallKit. The request fails without it.
+        _ = provider
         callController.request(CXTransaction(action: action)) { [weak self] error in
             DispatchQueue.main.async {
                 guard let self, self.currentCall() == uuid else { return }
