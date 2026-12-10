@@ -79,6 +79,11 @@ func validateCallKitConfig(_ config: CallKitConfig) throws {
 
 /// `nil` for the reasons that end the call with a `CXEndCallAction` instead, since CallKit has no
 /// ended reason for them.
+/// Video calls that are still on the earpiece move to the speaker. A headset or Bluetooth route stays.
+func videoCallShouldUseSpeaker(isVideo: Bool, outputPorts: [AVAudioSession.Port]) -> Bool {
+    isVideo && !outputPorts.isEmpty && outputPorts.allSatisfy { $0 == .builtInReceiver }
+}
+
 func cxEndedReason(_ reason: CallEndedReason) -> CXCallEndedReason? {
     switch reason {
     case .local, .rejected: return nil
@@ -721,11 +726,21 @@ extension CallKit: CXProviderDelegate {
         // The audio unit must not start until the category allows recording.
         rtcSession.lockForConfiguration()
         do {
+            var options: AVAudioSession.CategoryOptions = [.allowBluetoothHFP]
+            if Self.isVideoCallActive {
+                options.insert(.defaultToSpeaker)
+            }
             try rtcSession.setCategory(
                 .playAndRecord,
                 mode: .voiceChat,
-                options: [.allowBluetoothHFP]
+                options: options
             )
+            if videoCallShouldUseSpeaker(
+                isVideo: Self.isVideoCallActive,
+                outputPorts: audioSession.currentRoute.outputs.map(\.portType)
+            ) {
+                try rtcSession.overrideOutputAudioPort(.speaker)
+            }
         } catch {
             NSLog("Fishjam call audio category failed: %@", error.localizedDescription)
         }

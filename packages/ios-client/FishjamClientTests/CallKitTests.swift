@@ -1,3 +1,4 @@
+import AVFoundation
 import CallKit
 @testable import FishjamClient
 import XCTest
@@ -12,6 +13,14 @@ final class CallKitTests: XCTestCase {
         XCTAssertEqual(cxEndedReason(.remote), .remoteEnded)
         XCTAssertEqual(cxEndedReason(.answeredElsewhere), .answeredElsewhere)
         XCTAssertEqual(cxEndedReason(.failed), .failed)
+    }
+
+    func testVideoCallStartsOnTheSpeakerOnlyFromTheEarpiece() {
+        XCTAssertTrue(videoCallShouldUseSpeaker(isVideo: true, outputPorts: [.builtInReceiver]))
+        XCTAssertFalse(videoCallShouldUseSpeaker(isVideo: false, outputPorts: [.builtInReceiver]))
+        XCTAssertFalse(videoCallShouldUseSpeaker(isVideo: true, outputPorts: [.builtInSpeaker]))
+        XCTAssertFalse(videoCallShouldUseSpeaker(isVideo: true, outputPorts: [.bluetoothHFP]))
+        XCTAssertFalse(videoCallShouldUseSpeaker(isVideo: true, outputPorts: []))
     }
 
     func testRejectsAnEmptyDisplayName() {
