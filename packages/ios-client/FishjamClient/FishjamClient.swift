@@ -149,7 +149,6 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
         }
         audioOutput.startObserving()
         observeCameraAccess()
-        startLocalVoiceActivity()
     }
 
     deinit {

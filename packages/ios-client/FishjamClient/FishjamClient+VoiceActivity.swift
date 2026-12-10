@@ -1,9 +1,11 @@
 import Foundation
 
 extension FishjamClient {
-    /// Polls the published microphone while the client is connected.
+    /// Starts polling the local microphone for speaking state.
+    /// Off until the app calls this. Calling it again does nothing.
+    /// Remote speaking state does not depend on this.
     /// Stops and reports silence when the microphone track goes away.
-    func startLocalVoiceActivity() {
+    public func startLocalVoiceActivity() {
         guard localVoiceTask == nil else { return }
         localVoiceTask = Task { [weak self] in
             var detector = SpeakingDetector()
@@ -49,14 +51,10 @@ extension FishjamClient {
         emit(.voiceActivityChanged(peerId: peer.id, trackId: trackId, vadStatus: status))
     }
 
-    func stopLocalVoiceActivity() {
-        let previous = localVadStatus
-        localVadStatus = .silence
-        guard previous == .speech,
-              let peer = roomState.localPeer,
-              let trackId = peer.microphoneTrack?.trackId,
-              !trackId.isEmpty
-        else { return }
-        emit(.voiceActivityChanged(peerId: peer.id, trackId: trackId, vadStatus: .silence))
+    /// Stops local speaking detection and reports silence once.
+    public func stopLocalVoiceActivity() {
+        localVoiceTask?.cancel()
+        localVoiceTask = nil
+        applyLocalVad(.silence)
     }
 }
