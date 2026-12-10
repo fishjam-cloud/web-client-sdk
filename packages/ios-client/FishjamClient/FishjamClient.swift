@@ -243,8 +243,14 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
             }
         case .roomStateChanged(let changed):
             setRoom(makeRoomState(changed.roomState).attaching(media))
-        case .voiceActivityChanged:
-            break
+        case let .voiceActivityChanged(changed):
+            setRoom(
+                roomState.withVoiceActivity(
+                    peerId: changed.peerID,
+                    trackId: changed.trackID,
+                    status: vadStatus(of: changed.vadStatus)
+                )
+            )
         default:
             session.handle(event)
         }

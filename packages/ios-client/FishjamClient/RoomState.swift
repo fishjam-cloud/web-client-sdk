@@ -272,6 +272,11 @@ func voiceActivityMap(of room: RoomState) -> [String: Bool] {
 }
 
 extension PeerWithTracks {
+    func updatingVoiceActivity(peerId: String, trackId: String, status: VadStatus) -> PeerWithTracks {
+        guard id == peerId, let mic = microphoneTrack, mic.trackId == trackId else { return self }
+        return withMicrophoneVad(status)
+    }
+
     func withMicrophoneVad(_ status: VadStatus) -> PeerWithTracks {
         guard var mic = microphoneTrack, mic.vadStatus != status else { return self }
         mic.vadStatus = status
@@ -285,6 +290,17 @@ extension PeerWithTracks {
 }
 
 extension RoomState {
+    func withVoiceActivity(peerId: String, trackId: String, status: VadStatus) -> RoomState {
+        var copy = self
+        if let local = localPeer {
+            copy.localPeer = local.updatingVoiceActivity(peerId: peerId, trackId: trackId, status: status)
+        }
+        copy.remotePeers = remotePeers.map { peer in
+            peer.updatingVoiceActivity(peerId: peerId, trackId: trackId, status: status)
+        }
+        return copy
+    }
+
     func applyingLocalMicrophoneVad(_ status: VadStatus) -> RoomState {
         guard let local = localPeer, let mic = local.microphoneTrack, mic.vadStatus != status else {
             return self

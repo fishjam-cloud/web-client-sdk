@@ -241,6 +241,26 @@ final class RoomStateMappingTests: XCTestCase {
         XCTAssertEqual(voiceActivityMap(of: room), ["remote": true])
     }
 
+    func testVoiceActivityChangedSetsTheRemoteMicrophone() {
+        let quiet = track("remote:mic", .microphone)
+        var peer = Fishjam_Sdk_PeerState()
+        peer.id = "remote"
+        peer.microphoneTrack = quiet
+        peer.tracks = [quiet]
+        var proto = Fishjam_Sdk_RoomState()
+        proto.remotePeers = [peer]
+        let room = makeRoomState(proto)
+
+        let speaking = room.withVoiceActivity(peerId: "remote", trackId: "remote:mic", status: .speech)
+        let otherPeer = room.withVoiceActivity(peerId: "someone-else", trackId: "remote:mic", status: .speech)
+        let otherTrack = room.withVoiceActivity(peerId: "remote", trackId: "remote:cam", status: .speech)
+
+        XCTAssertEqual(speaking.remotePeers[0].microphoneTrack?.vadStatus, .speech)
+        XCTAssertEqual(voiceActivityMap(of: speaking), ["remote": true])
+        XCTAssertEqual(otherPeer.remotePeers[0].microphoneTrack?.vadStatus, .silence)
+        XCTAssertEqual(otherTrack.remotePeers[0].microphoneTrack?.vadStatus, .silence)
+    }
+
     private func track(_ id: String, _ type: Fishjam_Sdk_TrackType) -> Fishjam_Sdk_TrackState {
         var metadata = Fishjam_Sdk_TrackMetadata()
         metadata.type = type
