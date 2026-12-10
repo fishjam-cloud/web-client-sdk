@@ -243,6 +243,7 @@ fun JoinScreen() {
                         notificationContent = "Your call is ongoing. Tap to return.",
                         statusBarIcon = R.drawable.ic_stat_call
                     )
+                created.startLocalVoiceActivity()
             }
         }
     DisposableEffect(client) {
