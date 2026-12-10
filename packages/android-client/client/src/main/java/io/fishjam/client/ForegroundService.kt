@@ -37,6 +37,8 @@ enum class ForegroundServiceImportance {
  * The circle next to the app name is the app's launcher icon, which Android draws itself.
  * @property importance [ForegroundServiceImportance.High] or [ForegroundServiceImportance.Low].
  * @property onlyAlertOnce Alert (sound, vibration) only the first time the notification shows.
+ * @property contentIntent What a tap on the notification opens. `null` opens the app's launcher
+ * activity without closing activities above it.
  */
 data class ForegroundServiceConfig(
     val enableCamera: Boolean = false,
@@ -48,7 +50,8 @@ data class ForegroundServiceConfig(
     val notificationContent: String = DEFAULT_CONTENT,
     val statusBarIcon: Int = 0,
     val importance: ForegroundServiceImportance = ForegroundServiceImportance.High,
-    val onlyAlertOnce: Boolean = false
+    val onlyAlertOnce: Boolean = false,
+    val contentIntent: PendingIntent? = null
 ) {
     companion object {
         const val DEFAULT_CHANNEL_ID = "com.fishjam.foregroundservice.channel"
@@ -132,6 +135,7 @@ object ForegroundService {
             .putExtra(FishjamForegroundService.EXTRA_IMPORTANCE, config.importance.name)
             .putExtra(FishjamForegroundService.EXTRA_ONLY_ALERT_ONCE, config.onlyAlertOnce)
             .putExtra(FishjamForegroundService.EXTRA_TYPES, types.toIntArray())
+        config.contentIntent?.let { intent.putExtra(FishjamForegroundService.EXTRA_CONTENT_INTENT, it) }
         try {
             val component =
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -198,7 +202,8 @@ class FishjamForegroundService : Service() {
                 content = intent.getStringExtra(EXTRA_CONTENT),
                 statusBarIcon = intent.getIntExtra(EXTRA_STATUS_BAR_ICON, 0),
                 highImportance = highImportance,
-                onlyAlertOnce = intent.getBooleanExtra(EXTRA_ONLY_ALERT_ONCE, false)
+                onlyAlertOnce = intent.getBooleanExtra(EXTRA_ONLY_ALERT_ONCE, false),
+                contentIntent = contentIntentExtra(intent)
             )
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
@@ -208,11 +213,17 @@ class FishjamForegroundService : Service() {
         try {
             startForeground(NOTIFICATION_ID, notification, types)
         } catch (error: SecurityException) {
-            // Android 14 and later refuse mediaProjection before the user consents to screen capture.
-            // A service that never reaches the foreground crashes the app, so retry without it.
+            // Android 14 and later refuse mediaProjection before the user consents to screen capture,
+            // and refuse camera or microphone when the app is already in the background.
+            // A service that never reaches the foreground crashes the app, so retry without projection.
             val withoutProjection = types and ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION.inv()
             Log.w(TAG, "Could not start with types $types, retrying with $withoutProjection", error)
-            startForeground(NOTIFICATION_ID, notification, withoutProjection)
+            try {
+                startForeground(NOTIFICATION_ID, notification, withoutProjection)
+            } catch (retryError: Exception) {
+                Log.e(TAG, "Could not start the foreground service, stopping it", retryError)
+                stopSelf()
+            }
         }
     }
 
@@ -222,21 +233,19 @@ class FishjamForegroundService : Service() {
         content: String?,
         statusBarIcon: Int,
         highImportance: Boolean,
-        onlyAlertOnce: Boolean
+        onlyAlertOnce: Boolean,
+        contentIntent: PendingIntent?
     ): Notification {
-        val launchIntent =
-            packageManager.getLaunchIntentForPackage(packageName)?.apply {
-                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            }
-        val contentIntent =
-            launchIntent?.let {
-                PendingIntent.getActivity(
-                    this,
-                    0,
-                    it,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-            }
+        val resolvedIntent =
+            contentIntent
+                ?: packageManager.getLaunchIntentForPackage(packageName)?.let { launchIntent ->
+                    PendingIntent.getActivity(
+                        this,
+                        0,
+                        launchIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                }
         val builder =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 Notification.Builder(this, channelId)
@@ -249,7 +258,7 @@ class FishjamForegroundService : Service() {
         builder
             .setContentTitle(title)
             .setContentText(content)
-            .setContentIntent(contentIntent)
+            .setContentIntent(resolvedIntent)
             .setOnlyAlertOnce(onlyAlertOnce)
             .setOngoing(true)
         val statusBarIconId = statusBarIcon.takeIf { it != 0 } ?: android.R.drawable.ic_dialog_info
@@ -281,5 +290,36 @@ class FishjamForegroundService : Service() {
         const val EXTRA_IMPORTANCE = "importance"
         const val EXTRA_ONLY_ALERT_ONCE = "onlyAlertOnce"
         const val EXTRA_TYPES = "foregroundServiceTypes"
+        const val EXTRA_CONTENT_INTENT = "contentIntent"
+
+        private fun contentIntentExtra(intent: Intent): PendingIntent? =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(EXTRA_CONTENT_INTENT, PendingIntent::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(EXTRA_CONTENT_INTENT)
+            }
     }
+}
+
+/** What [FishjamClient.foregroundServiceConfig] does. Reconnects do not start the service again. */
+internal enum class ForegroundServiceOwnerStep {
+    Start,
+    Stop,
+    None
+}
+
+internal fun foregroundServiceOwnerStep(
+    config: ForegroundServiceConfig?,
+    startedByClient: Boolean,
+    joining: Boolean = false,
+    status: PeerStatus? = null
+): ForegroundServiceOwnerStep {
+    if (config == null) return ForegroundServiceOwnerStep.None
+    if (joining) {
+        return if (startedByClient) ForegroundServiceOwnerStep.None else ForegroundServiceOwnerStep.Start
+    }
+    val ended = status == PeerStatus.Idle || status is PeerStatus.Error
+    if (ended && startedByClient) return ForegroundServiceOwnerStep.Stop
+    return ForegroundServiceOwnerStep.None
 }

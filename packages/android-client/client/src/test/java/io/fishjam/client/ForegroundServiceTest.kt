@@ -80,5 +80,52 @@ class ForegroundServiceTest {
         assertEquals("com.fishjam.foregroundservice.channel", config.channelId)
         assertEquals("Fishjam Notifications", config.channelName)
         assertEquals(ForegroundServiceImportance.High, config.importance)
+        assertEquals(null, config.contentIntent)
+    }
+
+    @Test
+    fun theClientStartsTheServiceOnceOnJoin() {
+        val config = ForegroundServiceConfig(enableMicrophone = true)
+        assertEquals(
+            ForegroundServiceOwnerStep.Start,
+            foregroundServiceOwnerStep(config, startedByClient = false, joining = true)
+        )
+        assertEquals(
+            ForegroundServiceOwnerStep.None,
+            foregroundServiceOwnerStep(config, startedByClient = true, joining = true)
+        )
+        assertEquals(
+            ForegroundServiceOwnerStep.None,
+            foregroundServiceOwnerStep(null, startedByClient = false, joining = true)
+        )
+    }
+
+    @Test
+    fun theClientStopsOnlyAServiceItStartedWhenTheRoomEnds() {
+        val config = ForegroundServiceConfig(enableMicrophone = true)
+        assertEquals(
+            ForegroundServiceOwnerStep.Stop,
+            foregroundServiceOwnerStep(config, startedByClient = true, status = PeerStatus.Idle)
+        )
+        assertEquals(
+            ForegroundServiceOwnerStep.Stop,
+            foregroundServiceOwnerStep(
+                config,
+                startedByClient = true,
+                status = PeerStatus.Error(message = "gone", authReason = null, joinReason = null)
+            )
+        )
+        assertEquals(
+            ForegroundServiceOwnerStep.None,
+            foregroundServiceOwnerStep(config, startedByClient = true, status = PeerStatus.Connected)
+        )
+        assertEquals(
+            ForegroundServiceOwnerStep.None,
+            foregroundServiceOwnerStep(config, startedByClient = true, status = PeerStatus.Connecting)
+        )
+        assertEquals(
+            ForegroundServiceOwnerStep.None,
+            foregroundServiceOwnerStep(config, startedByClient = false, status = PeerStatus.Idle)
+        )
     }
 }

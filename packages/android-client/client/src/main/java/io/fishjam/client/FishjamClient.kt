@@ -38,6 +38,18 @@ class FishjamClient(
     private val videoConfig: VideoConfig = VideoConfig.Simulcast()
 ) : AutoCloseable {
     private val appContext = context.applicationContext
+
+    /**
+     * When set, [joinRoom] starts this foreground service while the app is still visible,
+     * and the client stops it when the room goes idle or errors, and in [close].
+     * A reconnect does not start it again.
+     * Leave this unset for a VoIP call, which runs its own phone-call service.
+     * [ForegroundService.start] and [ForegroundService.stop] stay available for screen sharing
+     * and for starting the service yourself.
+     */
+    var foregroundServiceConfig: ForegroundServiceConfig? = null
+
+    private val foregroundServiceStarted = AtomicBoolean(false)
     private val _peerStatus = MutableStateFlow<PeerStatus>(PeerStatus.Idle)
     val peerStatus: StateFlow<PeerStatus> = _peerStatus.asStateFlow()
 
@@ -152,6 +164,7 @@ class FishjamClient(
      * [peerMetadata] is metadata available to the other peers.
      */
     suspend fun joinRoom(peerToken: String, peerMetadata: JsonObject = JsonObject(emptyMap())) {
+        startOwnedForegroundService()
         val waiter = CompletableDeferred<Unit>()
         synchronized(joinLock) { joinResult = waiter }
         try {
@@ -170,6 +183,9 @@ class FishjamClient(
                 throw IllegalStateException(SdkApi.SdkResponse.parseFrom(response.payload).error.message)
             }
             waiter.await()
+        } catch (error: Throwable) {
+            stopOwnedForegroundService()
+            throw error
         } finally {
             synchronized(joinLock) {
                 if (joinResult === waiter) joinResult = null
@@ -497,6 +513,7 @@ class FishjamClient(
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
+        stopOwnedForegroundService()
         audioOutput.stopObserving()
         networkMonitor.stop()
         synchronized(joinLock) {
@@ -506,6 +523,30 @@ class FishjamClient(
         session.close()
         scope.cancel()
         NativeCore.nativeDestroy(handle)
+    }
+
+    private suspend fun startOwnedForegroundService() {
+        val config = foregroundServiceConfig ?: return
+        if (foregroundServiceOwnerStep(config, foregroundServiceStarted.get(), joining = true) !=
+            ForegroundServiceOwnerStep.Start
+        ) {
+            return
+        }
+        ForegroundService.start(appContext, config)
+        foregroundServiceStarted.set(true)
+    }
+
+    private fun stopOwnedForegroundService() {
+        val config = foregroundServiceConfig
+        val step =
+            foregroundServiceOwnerStep(
+                config,
+                foregroundServiceStarted.get(),
+                status = PeerStatus.Idle
+            )
+        if (step != ForegroundServiceOwnerStep.Stop) return
+        foregroundServiceStarted.set(false)
+        ForegroundService.stop(appContext)
     }
 
     private fun applyCommunicationMode(on: Boolean?) {
@@ -538,6 +579,9 @@ class FishjamClient(
                 _peerStatus.value = update.peerStatus
                 if (update.peerStatus == PeerStatus.Idle) {
                     audioOnly.set(false)
+                }
+                if (update.peerStatus == PeerStatus.Idle || update.peerStatus is PeerStatus.Error) {
+                    stopOwnedForegroundService()
                 }
                 applyCommunicationMode(modeChange)
                 val waiter = synchronized(joinLock) { joinResult }
