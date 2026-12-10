@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import androidx.annotation.RestrictTo
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +51,18 @@ internal class AudioOutputManager(
     private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { }
 
     private var pending: PendingSelect? = null
+    private var telecomPending: PendingTelecom? = null
+    private var telecomOwnsRouting = false
+
+    init {
+        TelecomAudioRouting.attach(this)
+    }
+
+    private class PendingTelecom(
+        val callback: (AudioOutputException?) -> Unit,
+        val targetId: String,
+        val timeoutTask: Runnable
+    )
 
     private class PendingSelect(
         val callback: (AudioOutputException?) -> Unit,
@@ -59,6 +72,10 @@ internal class AudioOutputManager(
     )
 
     fun selectAudioOutput(deviceIdStr: String, callback: (AudioOutputException?) -> Unit) {
+        if (telecomOwnsRouting) {
+            selectTelecomAudioOutput(deviceIdStr, callback)
+            return
+        }
         val deviceId = deviceIdStr.toIntOrNull()
         if (deviceId == null) {
             callback(AudioOutputException(AudioOutputErrorCode.Select, "Invalid device ID: $deviceIdStr"))
@@ -390,11 +407,12 @@ internal class AudioOutputManager(
     }
 
     private fun onDevicesAddedDuringCall(addedDevices: Array<out AudioDeviceInfo>) {
-        if (!ownsCommunicationMode) return
+        if (telecomOwnsRouting || !ownsCommunicationMode) return
         if (addedDevices.any { it.isSink && isBluetoothHeadset(it) }) routeToBluetoothHeadset()
     }
 
     private fun routeToBluetoothHeadset() {
+        if (telecomOwnsRouting) return
         val headset = availableDevices().firstOrNull(::isBluetoothHeadset) ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             audioManager.setCommunicationDevice(headset)
@@ -404,8 +422,80 @@ internal class AudioOutputManager(
     }
 
     private fun publish() {
+        if (telecomOwnsRouting) return
         _currentAudioOutput.value = currentDevice()?.let(::toAudioDevice)
         _availableAudioOutputs.value = availableDevices().map(::toAudioDevice)
+    }
+
+    internal fun setTelecomOwnsRouting(owns: Boolean) {
+        telecomOwnsRouting = owns
+        if (!owns) {
+            finishTelecomPending(
+                AudioOutputException(AudioOutputErrorCode.Cancelled, "Telecom call ended")
+            )
+            publish()
+        }
+    }
+
+    internal fun onTelecomAudioStateChanged(current: AudioDevice?, available: List<AudioDevice>) {
+        if (!telecomOwnsRouting) return
+        _currentAudioOutput.value = current
+        _availableAudioOutputs.value = available
+        val waiting = telecomPending ?: return
+        if (current != null && waiting.targetId == current.id) {
+            finishTelecomPending(null)
+        }
+    }
+
+    private fun selectTelecomAudioOutput(deviceId: String, callback: (AudioOutputException?) -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            callback(
+                AudioOutputException(
+                    AudioOutputErrorCode.Select,
+                    "Telecom audio routing requires API 26+"
+                )
+            )
+            return
+        }
+        if (_currentAudioOutput.value?.id == deviceId) {
+            callback(null)
+            return
+        }
+        telecomPending?.let { previous ->
+            mainHandler.removeCallbacks(previous.timeoutTask)
+            telecomPending = null
+            previous.callback(
+                AudioOutputException(
+                    AudioOutputErrorCode.Superseded,
+                    "Superseded by newer selectAudioOutput call"
+                )
+            )
+        }
+        val timeoutTask = Runnable {
+            finishTelecomPending(
+                AudioOutputException(
+                    AudioOutputErrorCode.Timeout,
+                    "Route change not confirmed within ${ROUTE_CHANGE_TIMEOUT_MS}ms"
+                )
+            )
+        }
+        telecomPending = PendingTelecom(callback, deviceId, timeoutTask)
+        mainHandler.postDelayed(timeoutTask, ROUTE_CHANGE_TIMEOUT_MS)
+        if (TelecomAudioRouting.selectEndpoint?.invoke(deviceId) != true) {
+            finishTelecomPending(
+                AudioOutputException(
+                    AudioOutputErrorCode.Select,
+                    "Audio endpoint not available for ID: $deviceId"
+                )
+            )
+        }
+    }
+
+    private fun finishTelecomPending(error: AudioOutputException?) {
+        val current = telecomPending ?: return
+        mainHandler.removeCallbacks(current.timeoutTask)
+        telecomPending = null
+        current.callback(error)
     }
 
     private fun toAudioDevice(device: AudioDeviceInfo) = AudioDevice(
@@ -437,5 +527,45 @@ internal class AudioOutputManager(
         private fun isBluetoothHeadset(device: AudioDeviceInfo): Boolean =
             device.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
                 (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && device.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
+    }
+}
+
+/**
+ * Bridge between [AudioOutputManager] and the VoIP call.
+ * The manager registers itself. The VoIP module sets [selectEndpoint] and calls [update]
+ * while Telecom owns the route, then [update] with `active = false` when the call ends.
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+object TelecomAudioRouting {
+    @Volatile
+    internal var manager: AudioOutputManager? = null
+
+    /** Sends the chosen endpoint id to Telecom. Returns false when that id is not available. */
+    @Volatile
+    var selectEndpoint: ((String) -> Boolean)? = null
+
+    @Volatile
+    private var callActive = false
+
+    @Volatile
+    private var current: AudioDevice? = null
+
+    @Volatile
+    private var available: List<AudioDevice> = emptyList()
+
+    internal fun attach(manager: AudioOutputManager) {
+        this.manager = manager
+        if (!callActive) return
+        manager.setTelecomOwnsRouting(true)
+        manager.onTelecomAudioStateChanged(current, available)
+    }
+
+    fun update(active: Boolean, current: AudioDevice?, available: List<AudioDevice>) {
+        callActive = active
+        this.current = current
+        this.available = available
+        val registered = manager ?: return
+        registered.setTelecomOwnsRouting(active)
+        if (active) registered.onTelecomAudioStateChanged(current, available)
     }
 }

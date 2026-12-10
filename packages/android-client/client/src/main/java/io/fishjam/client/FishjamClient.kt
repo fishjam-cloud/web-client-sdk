@@ -287,6 +287,8 @@ class FishjamClient(
     /**
      * Routes call audio to [deviceId] from [availableAudioOutputs].
      * Completes when the system reports that device as current.
+     * During a VoIP call, Telecom owns the route: the listed ids are Telecom endpoints,
+     * and this request is sent to Telecom instead of `AudioManager`.
      *
      * Throws [AudioOutputException]. The system has 3000 ms to confirm the route.
      * [AudioOutputErrorCode.Superseded] can be ignored: a newer call replaced this one.

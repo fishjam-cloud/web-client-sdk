@@ -15,6 +15,9 @@ import androidx.core.telecom.CallControlScope
 import androidx.core.telecom.CallEndpointCompat
 import androidx.core.telecom.CallException
 import androidx.core.telecom.CallsManager
+import io.fishjam.client.AudioDevice
+import io.fishjam.client.TelecomAudioRouting
+import io.fishjam.client.telecomAudioDevice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +64,8 @@ object CallManager {
     private var ringTimeoutJob: Job? = null
 
     private var actions: Channel<CallAction>? = null
+    private var lastEndpoints: List<CallEndpointCompat> = emptyList()
+    private var lastCurrentEndpoint: CallEndpointCompat? = null
 
     sealed interface CallAction {
         data object Answer : CallAction
@@ -456,7 +461,20 @@ object CallManager {
                     }
                     launch { processActions(channel.consumeAsFlow(), callType) }
                     launch { isMuted.collect { listener?.onMuteChanged(it) } }
-                    launch { useSpeakerInsteadOfEarpiece() }
+                    TelecomAudioRouting.selectEndpoint = { id -> selectEndpoint(id) }
+                    launch {
+                        currentCallEndpoint.collect { endpoint ->
+                            lastCurrentEndpoint = endpoint
+                            publishTelecomAudio()
+                        }
+                    }
+                    launch {
+                        availableEndpoints.collect { endpoints ->
+                            lastEndpoints = endpoints
+                            publishTelecomAudio()
+                        }
+                    }
+                    if (isVideo) launch { useSpeakerInsteadOfEarpiece() }
                 }
             } catch (e: CancellationException) {
                 // Never swallow coroutine cancellation — let it propagate so the
@@ -479,6 +497,10 @@ object CallManager {
                     this@CallManager.avatarUrl = null
                     avatarBitmap = null
                     actions = null
+                    lastEndpoints = emptyList()
+                    lastCurrentEndpoint = null
+                    TelecomAudioRouting.selectEndpoint = null
+                    TelecomAudioRouting.update(active = false, current = null, available = emptyList())
                     channel.close()
                     LockScreenController.onCallEnded()
                     VoIPCallServiceController.onCallEnded()
@@ -532,9 +554,28 @@ object CallManager {
     }
 
     /**
-     * Telecom owns the audio route during a call and starts on the earpiece, so the app's own
-     * output choice is ignored. Ask Telecom for the loudspeaker once, unless the user already
-     * has a headset or Bluetooth device connected.
+     * Sends [id] to Telecom. The id comes from [telecomAudioDevice], which uses the endpoint identifier.
+     */
+    private fun selectEndpoint(id: String): Boolean {
+        val endpoint = lastEndpoints.firstOrNull { it.identifier.toString() == id } ?: return false
+        return actions?.trySend(CallAction.SetEndpoint(endpoint))?.isSuccess == true
+    }
+
+    private fun publishTelecomAudio() {
+        TelecomAudioRouting.update(
+            active = true,
+            current = lastCurrentEndpoint?.toAudioDevice(),
+            available = lastEndpoints.map { it.toAudioDevice() }
+        )
+    }
+
+    private fun CallEndpointCompat.toAudioDevice(): AudioDevice =
+        telecomAudioDevice(id = identifier.toString(), name = name.toString(), endpointType = type)
+
+    /**
+     * Telecom starts a video call on the earpiece. Ask for the speaker once, unless a headset
+     * or Bluetooth device is already the current route. Audio-only calls stay on the earpiece.
+     * Later changes go through [selectEndpoint].
      */
     private suspend fun CallControlScope.useSpeakerInsteadOfEarpiece() {
         val current = currentCallEndpoint.first()

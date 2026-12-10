@@ -86,6 +86,23 @@ internal fun audioDeviceType(platformType: Int): AudioDeviceType = when (platfor
     else -> AudioDeviceType.Unknown
 }
 
+/**
+ * One Telecom endpoint, as an [AudioDevice].
+ * Type numbers match `CallEndpointCompat`: 1 earpiece, 2 Bluetooth, 3 wired, 4 speaker, 5 streaming.
+ * [id] is the endpoint identifier, which [FishjamClient.selectAudioOutput] sends back during a call.
+ */
+internal fun telecomAudioDevice(id: String, name: String, endpointType: Int): AudioDevice {
+    val (type, nativeType) = when (endpointType) {
+        1 -> AudioDeviceType.Earpiece to "earpiece"
+        2 -> AudioDeviceType.Bluetooth to "bluetooth"
+        3 -> AudioDeviceType.WiredHeadset to "wiredHeadset"
+        4 -> AudioDeviceType.Speaker to "speaker"
+        5 -> AudioDeviceType.Unknown to "streaming"
+        else -> AudioDeviceType.Unknown to "unknown"
+    }
+    return AudioDevice(type = type, nativeType = nativeType, name = name, id = id)
+}
+
 internal fun audioDeviceNativeType(platformType: Int): String = when (platformType) {
     AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "builtInEarpiece"
     AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "builtInSpeaker"
