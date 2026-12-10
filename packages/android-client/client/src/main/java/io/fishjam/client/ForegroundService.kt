@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.content.res.Resources
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
@@ -34,6 +35,9 @@ enum class ForegroundServiceImportance {
  * @property channelName Name of the notification channel, shown to the user in the system settings.
  * @property notificationTitle First row of the notification.
  * @property notificationContent Second row of the notification.
+ * @property statusBarIcon Drawable resource for the icon in the status bar. `0` uses the system info icon.
+ * Android paints this icon as a white silhouette, so pass a single-color image.
+ * The circle next to the app name is the app's launcher icon, which Android draws itself.
  * @property importance [ForegroundServiceImportance.High] or [ForegroundServiceImportance.Low].
  * @property onlyAlertOnce Alert (sound, vibration) only the first time the notification shows.
  * @property contentIntent What a tap on the notification opens. `null` opens the app's launcher
@@ -47,6 +51,7 @@ data class ForegroundServiceConfig(
     val channelName: String = DEFAULT_CHANNEL_NAME,
     val notificationTitle: String = DEFAULT_TITLE,
     val notificationContent: String = DEFAULT_CONTENT,
+    val statusBarIcon: Int = 0,
     val importance: ForegroundServiceImportance = ForegroundServiceImportance.High,
     val onlyAlertOnce: Boolean = false,
     val contentIntent: PendingIntent? = null
@@ -191,6 +196,7 @@ object ForegroundService {
             .putExtra(FishjamForegroundService.EXTRA_CHANNEL_NAME, config.channelName)
             .putExtra(FishjamForegroundService.EXTRA_TITLE, config.notificationTitle)
             .putExtra(FishjamForegroundService.EXTRA_CONTENT, config.notificationContent)
+            .putExtra(FishjamForegroundService.EXTRA_STATUS_BAR_ICON, config.statusBarIcon)
             .putExtra(FishjamForegroundService.EXTRA_IMPORTANCE, config.importance.name)
             .putExtra(FishjamForegroundService.EXTRA_ONLY_ALERT_ONCE, config.onlyAlertOnce)
             .putExtra(FishjamForegroundService.EXTRA_TYPES, types.toIntArray())
@@ -270,6 +276,7 @@ class FishjamForegroundService : Service() {
                 channelId = channelId,
                 title = intent.getStringExtra(EXTRA_TITLE),
                 content = intent.getStringExtra(EXTRA_CONTENT),
+                statusBarIcon = intent.getIntExtra(EXTRA_STATUS_BAR_ICON, 0),
                 highImportance = highImportance,
                 onlyAlertOnce = intent.getBooleanExtra(EXTRA_ONLY_ALERT_ONCE, false),
                 contentIntent = contentIntentExtra(intent)
@@ -303,6 +310,7 @@ class FishjamForegroundService : Service() {
         channelId: String,
         title: String?,
         content: String?,
+        statusBarIcon: Int,
         highImportance: Boolean,
         onlyAlertOnce: Boolean,
         contentIntent: PendingIntent?
@@ -326,14 +334,20 @@ class FishjamForegroundService : Service() {
                     if (highImportance) Notification.PRIORITY_HIGH else Notification.PRIORITY_LOW
                 )
             }
-        return builder
+        builder
             .setContentTitle(title)
             .setContentText(content)
             .setContentIntent(resolvedIntent)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setOnlyAlertOnce(onlyAlertOnce)
             .setOngoing(true)
-            .build()
+        val statusBarIconId = statusBarIcon.takeIf { it != 0 } ?: android.R.drawable.ic_dialog_info
+        try {
+            builder.setSmallIcon(statusBarIconId)
+        } catch (error: Resources.NotFoundException) {
+            Log.w(TAG, "Status bar icon $statusBarIconId was not found, using the system icon", error)
+            builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+        }
+        return builder.build()
     }
 
     private fun createChannel(channelId: String, channelName: String, highImportance: Boolean) {
@@ -351,6 +365,7 @@ class FishjamForegroundService : Service() {
         const val EXTRA_CHANNEL_NAME = "channelName"
         const val EXTRA_TITLE = "notificationTitle"
         const val EXTRA_CONTENT = "notificationContent"
+        const val EXTRA_STATUS_BAR_ICON = "statusBarIcon"
         const val EXTRA_IMPORTANCE = "importance"
         const val EXTRA_ONLY_ALERT_ONCE = "onlyAlertOnce"
         const val EXTRA_TYPES = "foregroundServiceTypes"
