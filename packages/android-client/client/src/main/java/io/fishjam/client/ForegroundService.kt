@@ -343,7 +343,7 @@ class FishjamForegroundService : Service() {
         try {
             builder.setSmallIcon(statusBarIconId)
         } catch (error: Resources.NotFoundException) {
-            Log.w(TAG, "Status bar icon $statusBarIconId was not found, using the system icon", error)
+            FishjamLog.w(TAG, "Status bar icon $statusBarIconId was not found, using the system icon", error)
             builder.setSmallIcon(android.R.drawable.ic_dialog_info)
         }
         return builder.build()
