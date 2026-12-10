@@ -1,6 +1,9 @@
 package io.fishjam.client
 
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocalVoiceActivityTest {
@@ -47,5 +50,23 @@ class LocalVoiceActivityTest {
         detector.reset()
 
         assertEquals(VadStatus.Silence, detector.onLevel(0.0))
+    }
+
+    @Test
+    fun startTwiceKeepsOnePollAndStopClearsIt() = runTest {
+        val activity =
+            LocalVoiceActivity(
+                scope = this,
+                running = { true },
+                trackId = { null },
+                level = { null },
+                onStatus = {}
+            )
+
+        activity.start()
+        activity.start()
+        assertTrue(activity.isPolling())
+        activity.stop()
+        assertFalse(activity.isPolling())
     }
 }

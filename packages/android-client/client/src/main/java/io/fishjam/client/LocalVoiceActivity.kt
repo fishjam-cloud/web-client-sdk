@@ -53,6 +53,8 @@ internal class LocalVoiceActivity(
 ) {
     private var job: Job? = null
 
+    fun isPolling(): Boolean = job != null
+
     fun start() {
         if (job != null) return
         job =
@@ -74,5 +76,10 @@ internal class LocalVoiceActivity(
                     delay(SpeakingDetector.POLL_INTERVAL_MS)
                 }
             }
+    }
+
+    fun stop() {
+        job?.cancel()
+        job = null
     }
 }

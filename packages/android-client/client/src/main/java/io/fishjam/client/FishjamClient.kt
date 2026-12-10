@@ -290,6 +290,7 @@ class FishjamClient(
         screenShare.reset()
         liveLocalTrackIds().forEach { trackId -> localTrackRemoved(trackId) }
         session.releaseLocalDevices(generation)
+        localVoiceActivity.stop()
         resetLocalVad()
         publishRoom(RoomState.Empty)
         if (handle == 0L || closed.get()) return
@@ -317,10 +318,22 @@ class FishjamClient(
         )
     private val initializeLock = Mutex()
 
-    init {
+    private var devicesInitialized = false
+
+    /**
+     * Starts polling the local microphone for speaking state.
+     * Off until the app calls this. Calling it again does nothing.
+     * Remote speaking state does not depend on this.
+     */
+    fun startLocalVoiceActivity() {
         localVoiceActivity.start()
     }
-    private var devicesInitialized = false
+
+    /** Stops local speaking detection and reports silence once. */
+    fun stopLocalVoiceActivity() {
+        localVoiceActivity.stop()
+        resetLocalVad()
+    }
 
     fun cameraDevices(): List<CameraDevice> = camera.devices()
 
