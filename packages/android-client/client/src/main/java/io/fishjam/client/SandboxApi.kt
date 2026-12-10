@@ -1,5 +1,6 @@
 package io.fishjam.client
 
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
@@ -34,10 +35,10 @@ data class SandboxLivestream(
 )
 
 /** A Sandbox API request failed. [message] is the text to show. */
-class SandboxException(message: String) : Exception(message)
+class SandboxException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 private const val SANDBOX_MISSING_URL =
-    "useSandbox requires a sandboxApiUrl, you can get it at: https://fishjam.io/app/sandbox"
+    "SandboxApi needs a valid http(s) sandboxApiUrl. Get one at https://fishjam.io/app/sandbox"
 
 /**
  * Not for production. The Sandbox API is an unauthenticated test backend:
@@ -45,6 +46,8 @@ private const val SANDBOX_MISSING_URL =
  * own backend creates the peer and gives the app its token.
  *
  * Get a URL at https://fishjam.io/app/sandbox.
+ *
+ * A request that cannot reach the server throws [SandboxException].
  */
 class SandboxApi(private val sandboxApiUrl: String) {
     /** Creates or reuses a room and returns a peer token for [peerName]. */
@@ -255,13 +258,17 @@ private fun sandboxEncode(value: String): String = URLEncoder.encode(value, Char
 private fun sandboxDecode(value: String): String = URLDecoder.decode(value, Charsets.UTF_8.name())
 
 private suspend fun sandboxHttpGet(url: String): Pair<Int, String> = withContext(Dispatchers.IO) {
-    val connection = URL(url).openConnection() as HttpURLConnection
     try {
-        connection.requestMethod = "GET"
-        val status = connection.responseCode
-        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-        status to stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-    } finally {
-        connection.disconnect()
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "GET"
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            status to stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        } finally {
+            connection.disconnect()
+        }
+    } catch (error: IOException) {
+        throw SandboxException("Could not reach the Sandbox API: ${error.message}", error)
     }
 }

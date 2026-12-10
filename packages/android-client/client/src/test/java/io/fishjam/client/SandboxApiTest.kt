@@ -1,6 +1,8 @@
 package io.fishjam.client
 
+import java.io.IOException
 import java.net.URI
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -16,6 +18,22 @@ class SandboxApiTest {
             }.exceptionOrNull()
         assertTrue(error is SandboxException)
         assertTrue(error!!.message!!.contains("sandboxApiUrl"))
+    }
+
+    @Test
+    fun anUnreachableHostIsASandboxException() = runTest {
+        val api = SandboxApi("http://127.0.0.1:1")
+        val error =
+            runCatching {
+                api.getSandboxPeerToken(roomName = "room", peerName = "bob")
+            }.exceptionOrNull()
+        val sandbox = error as? SandboxException
+        assertTrue(
+            "expected SandboxException, got ${error?.javaClass?.name}",
+            sandbox != null
+        )
+        assertTrue(sandbox!!.message!!.contains("Could not reach the Sandbox API"))
+        assertTrue(sandbox.hasCause(IOException::class.java))
     }
 
     @Test
@@ -194,6 +212,16 @@ class SandboxApiTest {
             }
         assertTrue(error.message!!.contains("no peer token"))
         assertNull(error.cause)
+    }
+
+    private fun Throwable.hasCause(type: Class<out Throwable>): Boolean {
+        var current: Throwable? = this
+        val seen = HashSet<Throwable>()
+        while (current != null && seen.add(current)) {
+            if (type.isInstance(current)) return true
+            current = current.cause
+        }
+        return false
     }
 
     private fun failure(block: () -> Unit): SandboxException {
