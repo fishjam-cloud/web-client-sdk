@@ -66,7 +66,7 @@ sealed class FishjamEvent {
     /** A remote track was removed. */
     data class TrackRemoved(val peerId: String, val track: Track) : FishjamEvent()
 
-    /** A remote track's metadata changed. */
+    /** A remote track changed: its metadata, or which simulcast layer is active. Speaking state uses [VoiceActivityChanged]. */
     data class TrackUpdated(val peerId: String, val track: Track) : FishjamEvent()
 
     /** A peer started or stopped speaking. Remote peers come from the server. The local peer is polled on the device. */

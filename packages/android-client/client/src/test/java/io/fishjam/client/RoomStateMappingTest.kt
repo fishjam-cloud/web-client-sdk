@@ -330,6 +330,31 @@ class RoomStateMappingTest {
         assertEquals(VadStatus.Speech, room.remotePeers.single().microphoneTrack?.vadStatus)
         assertEquals(mapOf("remote" to true), voiceActivityOf(room))
     }
+
+    @Test
+    fun voiceActivityChangedSetsTheRemoteMicrophone() {
+        val quiet = track("remote:mic", SdkApi.TrackType.TRACK_TYPE_MICROPHONE)
+        val room =
+            roomStateOf(
+                SdkApi.RoomState
+                    .newBuilder()
+                    .addRemotePeers(
+                        peer("remote", "")
+                            .setMicrophoneTrack(quiet)
+                            .addTracks(quiet)
+                            .build()
+                    ).build()
+            )
+
+        val speaking = room.withVoiceActivity("remote", "remote:mic", VadStatus.Speech)
+        val otherPeer = room.withVoiceActivity("someone-else", "remote:mic", VadStatus.Speech)
+        val otherTrack = room.withVoiceActivity("remote", "remote:cam", VadStatus.Speech)
+
+        assertEquals(VadStatus.Speech, speaking.remotePeers.single().microphoneTrack?.vadStatus)
+        assertEquals(mapOf("remote" to true), voiceActivityOf(speaking))
+        assertEquals(VadStatus.Silence, otherPeer.remotePeers.single().microphoneTrack?.vadStatus)
+        assertEquals(VadStatus.Silence, otherTrack.remotePeers.single().microphoneTrack?.vadStatus)
+    }
 }
 
 private fun peer(id: String, metadataJson: String): SdkApi.PeerState.Builder = SdkApi.PeerState

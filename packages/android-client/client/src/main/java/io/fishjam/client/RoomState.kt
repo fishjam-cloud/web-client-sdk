@@ -209,6 +209,20 @@ internal fun vadStatusOf(status: SdkApi.VadStatus): VadStatus = when (status) {
     else -> VadStatus.Silence
 }
 
+internal fun RoomState.withVoiceActivity(peerId: String, trackId: String, status: VadStatus): RoomState {
+    val local = localPeer?.updatingVoiceActivity(peerId, trackId, status)
+    val remotes = remotePeers.map { peer -> peer.updatingVoiceActivity(peerId, trackId, status) }
+    if (local == localPeer && remotes == remotePeers) return this
+    return copy(localPeer = local, remotePeers = remotes)
+}
+
+private fun PeerWithTracks.updatingVoiceActivity(peerId: String, trackId: String, status: VadStatus): PeerWithTracks {
+    if (id != peerId) return this
+    val mic = microphoneTrack ?: return this
+    if (mic.trackId != trackId) return this
+    return withMicrophoneVad(status)
+}
+
 /** Local peer first, then remote peers. A peer with no microphone is silent. */
 internal fun voiceActivityOf(room: RoomState): Map<String, Boolean> {
     val speaking = linkedMapOf<String, Boolean>()

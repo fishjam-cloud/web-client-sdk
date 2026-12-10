@@ -672,7 +672,16 @@ class FishjamClient(
                     publishRoom(withLocalCamera(roomStateOf(event.roomStateChanged.roomState).attach(media)))
                 }
             }
-            SdkApi.SdkEvent.ContentCase.VOICE_ACTIVITY_CHANGED -> Unit
+            SdkApi.SdkEvent.ContentCase.VOICE_ACTIVITY_CHANGED -> {
+                val changed = event.voiceActivityChanged
+                publishRoom(
+                    _roomState.value.withVoiceActivity(
+                        peerId = changed.peerId,
+                        trackId = changed.trackId,
+                        status = vadStatusOf(changed.vadStatus)
+                    )
+                )
+            }
             else -> session.handle(event)
         }
     }
