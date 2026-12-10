@@ -9,12 +9,4 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         VoIP.registerForVoIPPushes()
         return true
     }
-
-    func application(
-        _ application: UIApplication,
-        continue userActivity: NSUserActivity,
-        restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void
-    ) -> Bool {
-        VoIP.handleContinueUserActivity(userActivity)
-    }
 }

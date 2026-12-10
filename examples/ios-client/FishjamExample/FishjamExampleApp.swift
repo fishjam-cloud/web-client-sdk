@@ -12,6 +12,15 @@ struct FishjamExampleApp: App {
         WindowGroup {
             ExampleHome()
         }
+        .onContinueUserActivity("INStartCallIntent") { activity in
+            _ = VoIP.handleContinueUserActivity(activity)
+        }
+        .onContinueUserActivity("INStartAudioCallIntent") { activity in
+            _ = VoIP.handleContinueUserActivity(activity)
+        }
+        .onContinueUserActivity("INStartVideoCallIntent") { activity in
+            _ = VoIP.handleContinueUserActivity(activity)
+        }
     }
 }
 

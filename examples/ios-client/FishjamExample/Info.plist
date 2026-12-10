@@ -29,6 +29,12 @@
 	<string>group.io.fishjam.example.voipcall</string>
 	<key>RTCScreenSharingExtension</key>
 	<string>io.fishjam.example.voipcall.ScreenBroadcastExtension</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>INStartCallIntent</string>
+		<string>INStartAudioCallIntent</string>
+		<string>INStartVideoCallIntent</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

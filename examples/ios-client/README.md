@@ -128,7 +128,7 @@ Use a **Debug** build. Debug builds use Apple's sandbox push service, and the se
 ## What the project already does
 
 - `project.yml` sets `UIBackgroundModes: [audio, voip]` and the `aps-environment` entitlement.
-- `AppDelegate.swift` calls `VoIP.registerForVoIPPushes()` at launch and forwards Recents redials with `VoIP.handleContinueUserActivity(_:)`.
+- `AppDelegate.swift` calls `VoIP.registerForVoIPPushes()` at launch. Recents redials arrive through `onContinueUserActivity` on the window, which calls `VoIP.handleContinueUserActivity(_:)`. `Info.plist` lists `INStartCallIntent`, `INStartAudioCallIntent`, and `INStartVideoCallIntent`.
 - `VoIPCallView.swift` sends `VoIP.shared.token` to the server, starts calls, and answers them.
 
 ## SDK calls to copy into your own app
@@ -138,7 +138,7 @@ All on `VoIP.shared`, except the two static calls.
 | Step | Call |
 |---|---|
 | Start listening | `VoIP.registerForVoIPPushes()` in `application(_:didFinishLaunchingWithOptions:)` |
-| Forward Recents redials | `VoIP.handleContinueUserActivity(_:)` |
+| Forward Recents redials | `.onContinueUserActivity` on the window, calling `VoIP.handleContinueUserActivity(_:)`. List the three `INStart*CallIntent` types in `NSUserActivityTypes`. |
 | Get the push token | `VoIP.shared.token`, or the `.tokenUpdated` event |
 | Place a call | `startCall(to:roomName:isVideo:)` |
 | Watch state | `callStatus` |

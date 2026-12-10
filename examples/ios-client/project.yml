@@ -31,6 +31,10 @@ targets:
       path: FishjamExample/Info.plist
       properties:
         UIBackgroundModes: [audio, voip]
+        NSUserActivityTypes:
+          - INStartCallIntent
+          - INStartAudioCallIntent
+          - INStartVideoCallIntent
         RTCAppGroupIdentifier: group.io.fishjam.example.voipcall
         RTCScreenSharingExtension: io.fishjam.example.voipcall.ScreenBroadcastExtension
         NSLocalNetworkUsageDescription: Fishjam example talks to the local VoIP test server on your Wi-Fi.
