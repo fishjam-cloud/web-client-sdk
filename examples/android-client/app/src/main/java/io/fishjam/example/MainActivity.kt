@@ -240,7 +240,8 @@ fun JoinScreen() {
                         enableMicrophone = true,
                         enableScreenSharing = true,
                         notificationTitle = "Fishjam example",
-                        notificationContent = "Your call is ongoing. Tap to return."
+                        notificationContent = "Your call is ongoing. Tap to return.",
+                        statusBarIcon = R.drawable.ic_stat_call
                     )
             }
         }
