@@ -233,7 +233,16 @@ fun JoinScreen() {
                 VideoConfig.Simulcast(
                     sentQualities = listOf(Variant.Low, Variant.Medium, Variant.High)
                 )
-            )
+            ).also { created ->
+                created.foregroundServiceConfig =
+                    ForegroundServiceConfig(
+                        enableCamera = true,
+                        enableMicrophone = true,
+                        notificationTitle = "Fishjam example",
+                        notificationContent = "Your call is ongoing. Tap to return.",
+                        statusBarIcon = R.drawable.ic_stat_call
+                    )
+            }
         }
     DisposableEffect(client) {
         onDispose {
@@ -278,24 +287,6 @@ fun JoinScreen() {
             )
         hasJoinedCall = decision.hasJoinedCall
         connectionToast = decision.toast
-    }
-    // The foreground service keeps the call running while the app is in the background.
-    LaunchedEffect(peerStatus) {
-        when (peerStatus) {
-            PeerStatus.Connected ->
-                ForegroundService.start(
-                    context,
-                    ForegroundServiceConfig(
-                        enableCamera = true,
-                        enableMicrophone = true,
-                        notificationTitle = "Fishjam example",
-                        notificationContent = "Your call is ongoing. Tap to return.",
-                        statusBarIcon = R.drawable.ic_stat_call
-                    )
-                )
-            PeerStatus.Idle -> ForegroundService.stop(context)
-            else -> Unit
-        }
     }
     LaunchedEffect(connectionToast) {
         if (connectionToast == ConnectionToast.Reconnected) {
