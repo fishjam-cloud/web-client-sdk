@@ -5,11 +5,11 @@ import XCTest
 final class PictureInPictureTests: XCTestCase {
     private let factory = RTCPeerConnectionFactory()
 
-    private func peer(_ id: String, video: Bool = false) -> PeerWithTracks {
+    private func peer(_ id: String, video: Bool = false, paused: Bool = false) -> PeerWithTracks {
         let camera = video
             ? Track(
                 trackId: "\(id)-camera",
-                metadata: TrackMetadata(type: "camera", paused: false, displayName: nil),
+                metadata: TrackMetadata(type: "camera", paused: paused, displayName: nil),
                 videoTrack: factory.videoTrack(with: factory.videoSource(), trackId: "\(id)-camera"),
                 audioTrack: nil
             )
@@ -44,5 +44,37 @@ final class PictureInPictureTests: XCTestCase {
     func testNoRemoteVideoGivesNoSpeaker() {
         XCTAssertNil(pickActiveSpeaker(remotePeers: [peer("a")], voiceActivity: [:], lastSpeakerId: nil))
         XCTAssertNil(pickActiveSpeaker(remotePeers: [], voiceActivity: [:], lastSpeakerId: nil))
+    }
+
+    func testAPausedCameraIsNotTheFallbackSpeaker() {
+        let paused = peer("a", video: true, paused: true)
+        let live = peer("b", video: true)
+
+        XCTAssertNil(paused.cameraTrack?.unpausedVideoTrack())
+        XCTAssertEqual(
+            pickActiveSpeaker(remotePeers: [paused, live], voiceActivity: [:], lastSpeakerId: nil)?.id,
+            "b"
+        )
+    }
+
+    func testAutoEnterIsOnOnlyWhileConnectedOrReconnecting() {
+        XCTAssertFalse(pictureInPictureAutoEnter(
+            enabled: true, startAutomatically: true, peerStatus: .idle, reconnectionStatus: .idle
+        ))
+        XCTAssertFalse(pictureInPictureAutoEnter(
+            enabled: true, startAutomatically: true, peerStatus: .connecting, reconnectionStatus: .idle
+        ))
+        XCTAssertTrue(pictureInPictureAutoEnter(
+            enabled: true, startAutomatically: true, peerStatus: .connected, reconnectionStatus: .idle
+        ))
+        XCTAssertTrue(pictureInPictureAutoEnter(
+            enabled: true, startAutomatically: true, peerStatus: .connecting, reconnectionStatus: .reconnecting
+        ))
+        XCTAssertFalse(pictureInPictureAutoEnter(
+            enabled: false, startAutomatically: true, peerStatus: .connected, reconnectionStatus: .idle
+        ))
+        XCTAssertFalse(pictureInPictureAutoEnter(
+            enabled: true, startAutomatically: false, peerStatus: .connected, reconnectionStatus: .idle
+        ))
     }
 }

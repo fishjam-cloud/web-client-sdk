@@ -5,7 +5,7 @@ import UIKit
 
 public struct PipOptions {
     public var enabled: Bool
-    /// Start PiP when the app goes to the background.
+    /// Start PiP when the app goes to the background, while connected or reconnecting.
     public var startAutomatically: Bool
     /// Stop PiP when the app returns to the foreground.
     public var stopAutomatically: Bool
@@ -53,13 +53,22 @@ public struct PipTile {
 
     public static let localCamera = PipTile(mirror: true) { $0.room.localPeer?.cameraTrack?.videoTrack }
     public static let localScreenShare = PipTile { $0.room.localPeer?.screenShareVideoTrack?.videoTrack }
-    public static let activeSpeaker = PipTile { $0.activeSpeaker?.cameraTrack?.videoTrack }
-    public static let activeSpeakerScreenShare = PipTile { $0.activeSpeaker?.screenShareVideoTrack?.videoTrack }
+    public static let activeSpeaker = PipTile { $0.activeSpeaker?.cameraTrack?.unpausedVideoTrack() }
+    public static let activeSpeakerScreenShare = PipTile {
+        $0.activeSpeaker?.screenShareVideoTrack?.unpausedVideoTrack()
+    }
 
     public static func peerCamera(_ peerId: String) -> PipTile {
         PipTile { context in
-            context.room.remotePeers.first { $0.id == peerId }?.cameraTrack?.videoTrack
+            context.room.remotePeers.first { $0.id == peerId }?.cameraTrack?.unpausedVideoTrack()
         }
+    }
+}
+
+extension Track {
+    /// A paused camera has stopped sending frames, so PiP shows the placeholder instead of the last one.
+    func unpausedVideoTrack() -> VideoTrack? {
+        metadata?.paused == true ? nil : videoTrack
     }
 }
 
@@ -76,7 +85,18 @@ func pickActiveSpeaker(
     if let lastSpeakerId, let last = remotePeers.first(where: { $0.id == lastSpeakerId }) {
         return last
     }
-    return remotePeers.first { $0.cameraTrack?.videoTrack != nil }
+    return remotePeers.first { $0.cameraTrack?.unpausedVideoTrack() != nil }
+}
+
+/// Auto-enter follows the call. Home outside a call does not open PiP.
+func pictureInPictureAutoEnter(
+    enabled: Bool,
+    startAutomatically: Bool,
+    peerStatus: PeerStatus,
+    reconnectionStatus: ReconnectionStatus
+) -> Bool {
+    guard enabled, startAutomatically else { return false }
+    return peerStatus == .connected || reconnectionStatus == .reconnecting
 }
 
 /// Picture in Picture for calls. By default the PiP window shows the local camera on the left and the
@@ -88,6 +108,7 @@ public final class PictureInPictureController: NSObject, ObservableObject {
     public let options: PipOptions
 
     private weak var client: FishjamClient?
+    private var autoEnter = false
     private var lastSpeakerId: String?
     private var subscriptions: [AnyCancellable] = []
     private var foregroundObserver: NSObjectProtocol?
@@ -114,6 +135,12 @@ public final class PictureInPictureController: NSObject, ObservableObject {
         client.$roomState.combineLatest(client.$voiceActivity)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] room, speaking in self?.update(room: room, speaking: speaking) }
+            .store(in: &subscriptions)
+        client.$peerStatus.combineLatest(client.$reconnectionStatus)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] status, reconnection in
+                self?.applyAutoEnter(status: status, reconnection: reconnection)
+            }
             .store(in: &subscriptions)
         foregroundObserver = NotificationCenter.default.addObserver(
             forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
@@ -149,7 +176,7 @@ public final class PictureInPictureController: NSObject, ObservableObject {
             activeVideoCallSourceView: view, contentViewController: callViewController
         )
         let controller = AVPictureInPictureController(contentSource: source)
-        controller.canStartPictureInPictureAutomaticallyFromInline = options.startAutomatically
+        controller.canStartPictureInPictureAutomaticallyFromInline = autoEnter
         controller.delegate = self
         pipController = controller
     }
@@ -159,6 +186,16 @@ public final class PictureInPictureController: NSObject, ObservableObject {
         stopPIP()
         sourceView = nil
         pipController = nil
+    }
+
+    private func applyAutoEnter(status: PeerStatus, reconnection: ReconnectionStatus) {
+        autoEnter = pictureInPictureAutoEnter(
+            enabled: options.enabled,
+            startAutomatically: options.startAutomatically,
+            peerStatus: status,
+            reconnectionStatus: reconnection
+        )
+        pipController?.canStartPictureInPictureAutomaticallyFromInline = autoEnter
     }
 
     private func update(room: RoomState, speaking: [String: Bool]) {
