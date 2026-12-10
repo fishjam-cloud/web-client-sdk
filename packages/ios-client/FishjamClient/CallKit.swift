@@ -211,6 +211,8 @@ public final class CallKit: NSObject, @unchecked Sendable {
 
     /// Called when a waiting call is promoted so VoIP can reveal its buffered payload.
     var onWaitingCallPromoted: (() -> Void)?
+    /// Delivers each CallKit event in order, before the public `events` stream.
+    var onEvent: ((CallKitEvent) -> Void)?
     /// Called when a waiting call is declined or times out.
     var onWaitingCallDiscarded: (() -> Void)?
     /// Called when the current call is cleaned up, so VoIP can clear a buffered push.
@@ -223,6 +225,11 @@ public final class CallKit: NSObject, @unchecked Sendable {
     /// Every CallKit change, in order. Each access returns a new stream that starts at the next event.
     public var events: AsyncStream<CallKitEvent> {
         eventHub.stream()
+    }
+
+    private func emit(_ event: CallKitEvent) {
+        onEvent?(event)
+        eventHub.emit(event)
     }
 
     public var hasActiveSession: Bool {
@@ -331,7 +338,7 @@ public final class CallKit: NSObject, @unchecked Sendable {
                 if becomesWaiting {
                     self.cleanupWaitingCall()
                 } else {
-                    self.eventHub.emit(.failed(message: error.localizedDescription))
+                    self.emit(.failed(message: error.localizedDescription))
                     self.cleanupCurrentCall()
                 }
                 return
@@ -412,10 +419,10 @@ public final class CallKit: NSObject, @unchecked Sendable {
                 if let error {
                     os_log("[CallKit] Failed to start call: %{public}@", error.localizedDescription)
                     self.cleanupCurrentCall()
-                    self.eventHub.emit(.failed(message: error.localizedDescription))
+                    self.emit(.failed(message: error.localizedDescription))
                     return
                 }
-                self.eventHub.emit(.started)
+                self.emit(.started)
                 let update = CXCallUpdate()
                 update.localizedCallerName = config.displayName
                 update.supportsHolding = true
@@ -438,7 +445,7 @@ public final class CallKit: NSObject, @unchecked Sendable {
             return
         }
         provider.reportCall(with: uuid, endedAt: Date(), reason: ended)
-        eventHub.emit(.ended(reason))
+        emit(.ended(reason))
         cleanupCurrentCall()
     }
 
@@ -552,8 +559,9 @@ public final class CallKit: NSObject, @unchecked Sendable {
         cancelWaitingRingTimeout()
         waitingCallUUID = nil
 
-        if currentCallUUID != nil {
-            eventHub.emit(.ended(.local))
+        if let current = currentCallUUID {
+            provider.reportCall(with: current, endedAt: Date(), reason: .remoteEnded)
+            emit(.ended(.local))
             cleanupCurrentCall()
         }
 
@@ -568,7 +576,7 @@ public final class CallKit: NSObject, @unchecked Sendable {
     private func reportAnswerFailure(for uuid: UUID) {
         guard uuid == currentCallUUID else { return }
         provider.reportCall(with: uuid, endedAt: Date(), reason: .failed)
-        eventHub.emit(.ended(.failed))
+        emit(.ended(.failed))
         cleanupCurrentCall()
     }
 
@@ -631,7 +639,7 @@ extension CallKit: CXProviderDelegate {
             return
         }
 
-        eventHub.emit(.ended(.local))
+        emit(.ended(.local))
         action.fulfill()
         cleanupCurrentCall()
     }
@@ -669,7 +677,7 @@ extension CallKit: CXProviderDelegate {
         }
 
         pendingAnswerRequestId = requestId
-        eventHub.emit(.answered(requestId: requestId))
+        emit(.answered(requestId: requestId))
     }
 
     public func provider(_ provider: CXProvider, timedOutPerforming action: CXAction) {
@@ -693,12 +701,12 @@ extension CallKit: CXProviderDelegate {
         } else if !action.isOnHold {
             setWebRTCAudioEnabled(true)
         }
-        eventHub.emit(.held(action.isOnHold))
+        emit(.held(action.isOnHold))
         action.fulfill()
     }
 
     public func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
-        eventHub.emit(.muted(action.isMuted))
+        emit(.muted(action.isMuted))
         action.fulfill()
     }
 

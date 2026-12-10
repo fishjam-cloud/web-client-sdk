@@ -464,11 +464,8 @@ public final class VoIP: NSObject, @unchecked Sendable {
     private func ensureCallKitListening() {
         guard !listeningToCallKit else { return }
         listeningToCallKit = true
-        Task { [weak self] in
-            guard let self else { return }
-            for await event in CallKit.shared.events {
-                self.handleCallKitEvent(event)
-            }
+        CallKit.shared.onEvent = { [weak self] event in
+            self?.handleCallKitEvent(event)
         }
     }
 
