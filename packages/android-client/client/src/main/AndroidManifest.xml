@@ -30,7 +30,7 @@
 
         <activity
             android:name=".voip.IncomingCallActivity"
-            android:excludeFromRecents="false"
+            android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleInstance"
             android:showWhenLocked="true"

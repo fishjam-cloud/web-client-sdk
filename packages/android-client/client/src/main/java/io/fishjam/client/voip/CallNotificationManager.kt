@@ -69,7 +69,6 @@ class CallNotificationManager {
         private const val RC_HANGUP = 3
         private const val RC_FULL_SCREEN = 4
         private const val RC_CONTENT = 5
-        private const val RC_CALL_SCREEN = 9
         private const val RC_ANSWER_WAITING = 6
         private const val RC_DECLINE_WAITING = 7
         private const val RC_FULL_SCREEN_WAITING = 8
@@ -209,7 +208,7 @@ class CallNotificationManager {
                     hangupPendingIntent(ctx)
                 )
             )
-            .setContentIntent(callScreenPendingIntent(ctx))
+            .setContentIntent(appContentPendingIntent(ctx))
             .setOngoing(true)
             .setAutoCancel(false)
             .setUsesChronometer(false)
@@ -226,7 +225,7 @@ class CallNotificationManager {
                     hangupPendingIntent(ctx)
                 )
             )
-            .setContentIntent(callScreenPendingIntent(ctx))
+            .setContentIntent(appContentPendingIntent(ctx))
             .setOngoing(true)
             .setAutoCancel(false)
             .setUsesChronometer(true)
@@ -242,7 +241,7 @@ class CallNotificationManager {
                     hangupPendingIntent(ctx)
                 )
             )
-            .setContentIntent(callScreenPendingIntent(ctx))
+            .setContentIntent(appContentPendingIntent(ctx))
             .setOngoing(true)
             .setAutoCancel(false)
             .setUsesChronometer(true)
@@ -406,16 +405,6 @@ class CallNotificationManager {
         } else {
             Intent(ctx, IncomingCallActivity::class.java)
         }
-    }
-
-    /** Opens the in-call screen. Tapping "Ongoing call" should show that screen, not only the app. */
-    private fun callScreenPendingIntent(ctx: Context): PendingIntent {
-        val intent =
-            incomingCallIntent(ctx).apply {
-                action = IncomingCallActivity.ACTION_SHOW_ONGOING
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            }
-        return PendingIntent.getActivity(ctx, RC_CALL_SCREEN, intent, immutable())
     }
 
     private fun appContentPendingIntent(ctx: Context): PendingIntent {

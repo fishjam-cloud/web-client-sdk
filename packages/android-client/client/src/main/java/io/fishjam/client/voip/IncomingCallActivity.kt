@@ -16,7 +16,6 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -47,12 +46,6 @@ class IncomingCallActivity : Activity() {
     companion object {
         const val ACTION_ANSWER = "fishjam.voip.ACTION_ANSWER"
         const val ACTION_SHOW_WAITING = "fishjam.voip.ACTION_SHOW_WAITING"
-
-        /** Shows the in-call screen (outgoing, or after the call is answered) and keeps it up. */
-        const val ACTION_SHOW_ONGOING = "fishjam.voip.ACTION_SHOW_ONGOING"
-
-        /** The call is connected. The in-call screen switches from "Connecting…" to "Ongoing call". */
-        const val ACTION_CALL_ACTIVE = "fishjam.voip.ACTION_CALL_ACTIVE"
         const val ACTION_CALL_ENDED = "fishjam.voip.ACTION_CALL_ENDED"
 
         /**
@@ -86,16 +79,12 @@ class IncomingCallActivity : Activity() {
                     ACTION_CALL_ENDED -> if (!isWaitingCall) finishAndRemoveTask()
                     ACTION_WAITING_ENDED -> if (isWaitingCall) finishAndRemoveTask()
                     ACTION_AVATAR_READY -> refreshAvatar()
-                    ACTION_CALL_ACTIVE -> if (showingCall) showInCallScreen()
                 }
             }
         }
     private var callEndedReceiverRegistered = false
     private var isAnswering = false
     private var isWaitingCall = false
-
-    /** In-call screen stays up for the whole call. The ringing screen closes once the call is answered. */
-    private var showingCall = false
 
     /** The hero avatar container, so a late-arriving photo can replace the initials. */
     private var avatarHolder: FrameLayout? = null
@@ -106,11 +95,6 @@ class IncomingCallActivity : Activity() {
 
         if (intent?.action == ACTION_ANSWER) {
             answerAndOpenApp()
-            return
-        }
-
-        if (intent?.action == ACTION_SHOW_ONGOING) {
-            showInCallScreen()
             return
         }
 
@@ -142,7 +126,6 @@ class IncomingCallActivity : Activity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         if (intent?.action == ACTION_ANSWER) answerAndOpenApp()
-        if (intent?.action == ACTION_SHOW_ONGOING) showInCallScreen()
     }
 
     override fun onDestroy() {
@@ -166,36 +149,22 @@ class IncomingCallActivity : Activity() {
             it.putExtra(LockScreenController.VOIP_ANSWER, true)
             startActivity(it)
         }
-        showInCallScreen()
-        bringCallScreenToFront()
+        showConnecting()
     }
 
-    /** Name, status, and End. Stays visible for the whole call, including from the app switcher. */
-    private fun showInCallScreen() {
+    /** Shown until the app's own call screen covers this activity. */
+    private fun showConnecting() {
         if (!CallManager.hasActiveCall()) {
             finishAndRemoveTask()
             return
         }
-        showingCall = true
-        val status = if (CallManager.isConnected()) "Ongoing call" else "Connecting…"
-        setContentView(buildInCallUi(CallManager.currentDisplayName(), status))
+        setContentView(buildConnectingUi(CallManager.currentDisplayName()))
         registerCallEndedReceiver()
-    }
-
-    private fun bringCallScreenToFront() {
-        val front =
-            Intent(this, IncomingCallActivity::class.java).apply {
-                action = ACTION_SHOW_ONGOING
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-            }
-        startActivity(front)
     }
 
     override fun onStop() {
         super.onStop()
-        // The ringing screen closes once something else covers it after an answer.
-        // The in-call screen stays, so it can be brought back from the notification.
-        if (showingCall) return
+        // The ringing screen, and Connecting…, close once the app covers them after an answer.
         if (isAnswering || CallManager.isAnswered()) finishAndRemoveTask()
     }
 
@@ -208,7 +177,6 @@ class IncomingCallActivity : Activity() {
             IntentFilter(ACTION_CALL_ENDED).apply {
                 addAction(ACTION_WAITING_ENDED)
                 addAction(ACTION_AVATAR_READY)
-                addAction(ACTION_CALL_ACTIVE)
             },
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
@@ -301,8 +269,8 @@ class IncomingCallActivity : Activity() {
         return root
     }
 
-    /** In-call screen: who, whether it is still connecting, and End. */
-    private fun buildInCallUi(displayName: String, status: String): ViewGroup {
+    /** Connecting… until the app's own call screen covers this activity. */
+    private fun buildConnectingUi(displayName: String): ViewGroup {
         val name = displayName.ifBlank { "Unknown" }
 
         val root =
@@ -331,31 +299,11 @@ class IncomingCallActivity : Activity() {
 
         root.addView(
             TextView(this).apply {
-                text = status
+                text = "Connecting…"
                 setTextColor(textSecondary)
                 textSize = 16f
                 gravity = Gravity.CENTER
                 setPadding(0, dp(8), 0, 0)
-            }
-        )
-
-        root.addView(
-            Button(this).apply {
-                text = "End"
-                setTextColor(Color.WHITE)
-                setBackgroundColor(declineRed)
-                setOnClickListener {
-                    CallManager.endCall(DisconnectCause(DisconnectCause.LOCAL))
-                }
-                layoutParams =
-                    LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        dp(56)
-                    ).apply {
-                        topMargin = dp(48)
-                        marginStart = dp(48)
-                        marginEnd = dp(48)
-                    }
             }
         )
 

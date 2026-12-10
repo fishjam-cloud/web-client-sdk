@@ -74,9 +74,6 @@ object CallManager {
 
     @Volatile private var answered = false
 
-    /** True once media is connected. Distinct from [answered], which flips as soon as the user picks up. */
-    @Volatile private var connected = false
-
     @Volatile private var onHold = false
 
     @Volatile private var isOutgoing = false
@@ -117,7 +114,6 @@ object CallManager {
     fun waitingDisplayName(): String = waitingDisplayName
     fun waitingIsVideo(): Boolean = waitingIsVideo
     fun isAnswered(): Boolean = answered
-    fun isConnected(): Boolean = connected
     fun isOnHold(): Boolean = onHold
     fun pendingAnswerRequestId(): String? = pendingAnswerRequestId
     fun currentDisplayName(): String = displayName
@@ -261,17 +257,9 @@ object CallManager {
     }
 
     private fun markConnected() {
-        // Set this before the screen refresh. Telecom confirms the call later, on its own thread.
-        connected = true
         DialtonePlayer.stop()
         setCallActive()
         showOngoingNotification()
-        appContext?.let {
-            it.sendBroadcast(
-                Intent(IncomingCallActivity.ACTION_CALL_ACTIVE).setPackage(it.packageName)
-            )
-            showCallScreen(it)
-        }
     }
 
     fun failAnswered(requestId: String) {
@@ -461,7 +449,6 @@ object CallManager {
                         startRingTimeout(incomingCallTimeoutMs)
                     } else {
                         showConnectingNotification()
-                        showCallScreen(appContext)
                         startRingTimeout(outgoingCallTimeoutMs)
                         // Ringback while the outgoing call is connecting; stopped on
                         // connect (markConnected) or teardown (finally below).
@@ -487,7 +474,6 @@ object CallManager {
                     pendingAnswerRequestId = null
                     hasActiveCall = false
                     answered = false
-                    connected = false
                     onHold = false
                     isOutgoing = false
                     this@CallManager.avatarUrl = null
@@ -560,23 +546,6 @@ object CallManager {
         requestEndpointChange(speaker)
     }
 
-    /** Brings the in-call screen forward. It stays in the app switcher until the call ends. */
-    private fun showCallScreen(context: Context) {
-        val intent =
-            Intent(context, IncomingCallActivity::class.java).apply {
-                action = IncomingCallActivity.ACTION_SHOW_ONGOING
-                flags =
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-            }
-        try {
-            context.startActivity(intent)
-        } catch (_: Exception) {
-            // Background starts are blocked on some Android versions. The notification still opens it.
-        }
-    }
-
     private fun launchHostApp(context: Context) {
         val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
         intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -593,7 +562,7 @@ object CallManager {
         callNotificationManager.stopVibration()
         appContext?.let { LockScreenController.onCallAnswered(it) }
         showConnectingNotification()
-        appContext?.let { showCallScreen(it) }
+        appContext?.let { launchHostApp(it) }
 
         val requestId = FulfillRequestManager.createRequest(fulfillAnswerTimeoutMs) { timedOutRequestId ->
             if (pendingAnswerRequestId != timedOutRequestId) return@createRequest
