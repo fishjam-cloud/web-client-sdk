@@ -270,6 +270,7 @@ object VoIP {
                     }
                 }
             )
+            CallManager.pendingAnswerRequestId()?.let { handleAnswered(it) }
         }
     }
 
