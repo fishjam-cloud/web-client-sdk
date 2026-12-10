@@ -321,19 +321,8 @@ fn voice_activity_updates_the_remote_track_without_a_room_snapshot() {
         server::media_event::vad_notification::Status::Speech,
     ));
     let speech = h.events.take();
-    assert_eq!(
-        event_names(&speech),
-        vec!["trackUpdated", "voiceActivityChanged"]
-    );
-    let sdk_event::Content::TrackUpdated(updated) = &speech[0] else {
-        panic!("expected trackUpdated");
-    };
-    assert_eq!(updated.peer_id, "remote-id");
-    assert_eq!(
-        updated.track.as_ref().unwrap().vad_status(),
-        VadStatus::Speech
-    );
-    let sdk_event::Content::VoiceActivityChanged(changed) = &speech[1] else {
+    assert_eq!(event_names(&speech), vec!["voiceActivityChanged"]);
+    let sdk_event::Content::VoiceActivityChanged(changed) = &speech[0] else {
         panic!("expected voiceActivityChanged");
     };
     assert_eq!(changed.peer_id, "remote-id");
@@ -358,11 +347,8 @@ fn voice_activity_updates_the_remote_track_without_a_room_snapshot() {
         server::media_event::vad_notification::Status::Silence,
     ));
     let silence = h.events.take();
-    assert_eq!(
-        event_names(&silence),
-        vec!["trackUpdated", "voiceActivityChanged"]
-    );
-    let sdk_event::Content::VoiceActivityChanged(changed) = &silence[1] else {
+    assert_eq!(event_names(&silence), vec!["voiceActivityChanged"]);
+    let sdk_event::Content::VoiceActivityChanged(changed) = &silence[0] else {
         panic!("expected voiceActivityChanged");
     };
     assert_eq!(changed.vad_status(), VadStatus::Silence);
@@ -407,4 +393,89 @@ fn voice_activity_updates_the_remote_track_without_a_room_snapshot() {
             .vad_status(),
         VadStatus::Silence
     );
+}
+
+#[test]
+fn a_paused_remote_track_drops_to_silence_and_ignores_speech() {
+    let h = harness("https://example.com");
+    join(&h);
+    h.socket
+        .receive_server_event(server::media_event::Content::EndpointAdded(
+            server::media_event::EndpointAdded {
+                endpoint_id: "remote-id".to_owned(),
+                metadata_json: "{}".to_owned(),
+            },
+        ));
+    h.socket
+        .receive_server_event(server::media_event::Content::TracksAdded(
+            server::media_event::TracksAdded {
+                endpoint_id: "remote-id".to_owned(),
+                track_id_to_track: HashMap::from([(
+                    "remote-id:mic".to_owned(),
+                    track("microphone"),
+                )]),
+            },
+        ));
+    h.events.take();
+
+    h.socket.receive_server_event(vad(
+        "remote-id:mic",
+        server::media_event::vad_notification::Status::Speech,
+    ));
+    h.events.take();
+
+    h.socket
+        .receive_server_event(server::media_event::Content::TrackUpdated(
+            server::media_event::TrackUpdated {
+                endpoint_id: "remote-id".to_owned(),
+                track_id: "remote-id:mic".to_owned(),
+                metadata_json: r#"{"type":"microphone","paused":true}"#.to_owned(),
+            },
+        ));
+    let paused = h.events.take();
+    assert_eq!(
+        event_names(&paused),
+        vec!["trackUpdated", "voiceActivityChanged", "roomState"]
+    );
+    let sdk_event::Content::VoiceActivityChanged(changed) = &paused[1] else {
+        panic!("expected voiceActivityChanged");
+    };
+    assert_eq!(changed.vad_status(), VadStatus::Silence);
+    assert_eq!(remote_mic_status(&h), VadStatus::Silence);
+
+    h.socket.receive_server_event(vad(
+        "remote-id:mic",
+        server::media_event::vad_notification::Status::Speech,
+    ));
+    assert!(h.events.take().is_empty());
+    assert_eq!(remote_mic_status(&h), VadStatus::Silence);
+
+    h.socket
+        .receive_server_event(server::media_event::Content::TrackUpdated(
+            server::media_event::TrackUpdated {
+                endpoint_id: "remote-id".to_owned(),
+                track_id: "remote-id:mic".to_owned(),
+                metadata_json: r#"{"type":"microphone","paused":false}"#.to_owned(),
+            },
+        ));
+    h.events.take();
+    h.socket.receive_server_event(vad(
+        "remote-id:mic",
+        server::media_event::vad_notification::Status::Speech,
+    ));
+    assert_eq!(event_names(&h.events.take()), vec!["voiceActivityChanged"]);
+    assert_eq!(remote_mic_status(&h), VadStatus::Speech);
+}
+
+fn remote_mic_status(h: &common::Harness) -> VadStatus {
+    h.client
+        .room_state()
+        .remote_peers
+        .iter()
+        .find(|peer| peer.id == "remote-id")
+        .unwrap()
+        .microphone_track
+        .as_ref()
+        .unwrap()
+        .vad_status()
 }

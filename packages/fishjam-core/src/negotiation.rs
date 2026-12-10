@@ -584,7 +584,7 @@ fn peer_state(id: &str, metadata_json: &str, tracks: Vec<TrackState>) -> PeerSta
     peer
 }
 
-fn metadata_from_json(json: &str) -> TrackMetadata {
+pub(crate) fn metadata_from_json(json: &str) -> TrackMetadata {
     let value: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
     TrackMetadata {
         r#type: track_type_from_name(

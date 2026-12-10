@@ -969,13 +969,35 @@ impl State {
                 if let Some((peer_id, track)) =
                     self.update_remote_track(&updated.track_id, updated.metadata_json)
                 {
+                    let paused_while_speaking = track
+                        .metadata
+                        .as_ref()
+                        .is_some_and(|metadata| metadata.paused)
+                        && track.vad_status() == VadStatus::Speech;
+                    let track = if paused_while_speaking {
+                        self.set_remote_vad(&updated.track_id, VadStatus::Silence as i32)
+                            .map(|(_, silenced)| silenced)
+                            .unwrap_or(track)
+                    } else {
+                        track
+                    };
                     self.emit(
                         sdk_event::Content::TrackUpdated(TrackUpdated {
-                            peer_id,
+                            peer_id: peer_id.clone(),
                             track: Some(track),
                         }),
                         events,
                     );
+                    if paused_while_speaking {
+                        self.emit(
+                            sdk_event::Content::VoiceActivityChanged(VoiceActivityChanged {
+                                peer_id,
+                                track_id: updated.track_id,
+                                vad_status: VadStatus::Silence as i32,
+                            }),
+                            events,
+                        );
+                    }
                 }
                 self.emit_room(events);
             }
@@ -1792,11 +1814,11 @@ impl State {
         {
             return;
         }
-        let Some((peer_id, track)) = self.set_remote_vad(&notification.track_id, vad_status as i32)
+        let Some((peer_id, _track)) =
+            self.set_remote_vad(&notification.track_id, vad_status as i32)
         else {
             return;
         };
-        self.emit_track_updated(peer_id.clone(), track, events);
         self.emit(
             sdk_event::Content::VoiceActivityChanged(VoiceActivityChanged {
                 peer_id,
@@ -1811,6 +1833,10 @@ impl State {
         for peer in &mut self.remote_peers {
             if let Some(track) = peer.tracks.iter_mut().find(|track| track.id == track_id) {
                 if track.vad_status == vad_status {
+                    return None;
+                }
+                let paused = negotiation::metadata_from_json(&track.metadata_json).paused;
+                if paused && vad_status == VadStatus::Speech as i32 {
                     return None;
                 }
                 track.vad_status = vad_status;
