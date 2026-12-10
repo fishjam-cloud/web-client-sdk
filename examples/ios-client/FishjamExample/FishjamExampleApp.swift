@@ -91,7 +91,6 @@ struct JoinView: View {
             Picker("Room type", selection: $roomType) {
                 Text("Conference").tag(SandboxRoomType.conference)
                 Text("Audio only").tag(SandboxRoomType.audioOnly)
-                Text("Livestream").tag(SandboxRoomType.livestream)
             }
             .pickerStyle(.menu)
             .accessibilityIdentifier("room-type")
