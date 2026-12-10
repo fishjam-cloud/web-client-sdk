@@ -36,11 +36,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import org.webrtc.VideoTrack
 
 data class PipOptions(
     val enabled: Boolean = true,
-    /** Enter PiP when the app goes to the background. Android 12 (API 31) and above. */
+    /** Enter PiP when the app goes to the background, while connected or reconnecting. Android 12 and above. */
     val startAutomatically: Boolean = true,
     /** Kept for parity with iOS. Android always ends PiP when the user returns to the app. */
     val stopAutomatically: Boolean = true,
@@ -64,11 +65,12 @@ class PipTile(val mirror: Boolean = false, val track: (PipContext) -> VideoTrack
     companion object {
         val LocalCamera = PipTile(mirror = true) { it.room.localPeer?.cameraTrack?.videoTrack }
         val LocalScreenShare = PipTile { it.room.localPeer?.screenShareVideoTrack?.videoTrack }
-        val ActiveSpeaker = PipTile { it.activeSpeaker?.cameraTrack?.videoTrack }
-        val ActiveSpeakerScreenShare = PipTile { it.activeSpeaker?.screenShareVideoTrack?.videoTrack }
+        val ActiveSpeaker = PipTile { it.activeSpeaker?.cameraTrack?.unpausedVideoTrack() }
+        val ActiveSpeakerScreenShare = PipTile { it.activeSpeaker?.screenShareVideoTrack?.unpausedVideoTrack() }
 
-        fun peerCamera(peerId: String) =
-            PipTile { context -> context.room.remotePeers.firstOrNull { it.id == peerId }?.cameraTrack?.videoTrack }
+        fun peerCamera(peerId: String) = PipTile { context ->
+            context.room.remotePeers.firstOrNull { it.id == peerId }?.cameraTrack?.unpausedVideoTrack()
+        }
     }
 }
 
@@ -83,7 +85,21 @@ internal fun pickActiveSpeaker(
 ): PeerWithTracks? {
     remotePeers.firstOrNull { voiceActivity[it.id] == true }?.let { return it }
     lastSpeakerId?.let { id -> remotePeers.firstOrNull { it.id == id }?.let { return it } }
-    return remotePeers.firstOrNull { it.cameraTrack?.videoTrack != null }
+    return remotePeers.firstOrNull { it.cameraTrack?.unpausedVideoTrack() != null }
+}
+
+/** A paused camera has stopped sending frames, so PiP shows the placeholder instead of the last one. */
+internal fun Track.unpausedVideoTrack(): VideoTrack? = if (metadata?.paused == true) null else videoTrack
+
+/** Auto-enter follows the call. Home outside a call does not open PiP. */
+internal fun pictureInPictureAutoEnter(
+    enabled: Boolean,
+    startAutomatically: Boolean,
+    peerStatus: PeerStatus,
+    reconnectionStatus: ReconnectionStatus
+): Boolean {
+    if (!enabled || !startAutomatically) return false
+    return peerStatus == PeerStatus.Connected || reconnectionStatus == ReconnectionStatus.Reconnecting
 }
 
 /**
@@ -108,6 +124,7 @@ class PictureInPictureController(
         combine(client.roomState, client.voiceActivity, ::tracksOf)
             .stateIn(scope, SharingStarted.Eagerly, options.tiles.map { null })
 
+    private var autoEnterEnabled = false
     private var overlay: ComposeView? = null
     private val hiddenViews = mutableListOf<Pair<View, Int>>()
     private var closed = false
@@ -119,13 +136,25 @@ class PictureInPictureController(
 
     init {
         activity.addOnPictureInPictureModeChangedListener(modeListener)
-        applyParams(autoEnter = options.enabled && options.startAutomatically)
+        scope.launch {
+            combine(client.peerStatus, client.reconnectionStatus, ::autoEnterOf).collect { enabled ->
+                autoEnterEnabled = enabled
+                applyParams(autoEnter = enabled)
+            }
+        }
     }
+
+    private fun autoEnterOf(peerStatus: PeerStatus, reconnectionStatus: ReconnectionStatus) = pictureInPictureAutoEnter(
+        enabled = options.enabled,
+        startAutomatically = options.startAutomatically,
+        peerStatus = peerStatus,
+        reconnectionStatus = reconnectionStatus
+    )
 
     fun startPIP() {
         if (closed || !options.enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         try {
-            activity.enterPictureInPictureMode(params(autoEnter = options.startAutomatically))
+            activity.enterPictureInPictureMode(params(autoEnter = autoEnterEnabled))
         } catch (error: IllegalStateException) {
             Log.e(TAG, "Failed to enter Picture in Picture", error)
         }
