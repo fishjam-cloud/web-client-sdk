@@ -344,7 +344,7 @@ fun JoinScreen() {
             )
             SandboxMenu(
                 label = "Room type",
-                options = SandboxRoomType.entries,
+                options = listOf(SandboxRoomType.Conference, SandboxRoomType.AudioOnly),
                 selected = SandboxRoomType.valueOf(roomTypeName),
                 optionLabel = { it.label },
                 onSelected = { roomTypeName = it.name },
