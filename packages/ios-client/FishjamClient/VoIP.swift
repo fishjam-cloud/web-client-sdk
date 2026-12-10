@@ -138,7 +138,10 @@ func parseVoIPCallIntent(from userActivity: NSUserActivity) -> VoIPCallIntent? {
 ///
 /// Call `registerForVoIPPushes()` from `application(_:didFinishLaunchingWithOptions:)` so
 /// cold-start pushes can report an incoming call before the rest of the app is ready.
-/// Forward Recents redials with `handleContinueUserActivity(_:)`.
+/// In a SwiftUI app, forward Recents redials from `.onContinueUserActivity` on the window
+/// to `handleContinueUserActivity(_:)`. List `INStartCallIntent`, `INStartAudioCallIntent`,
+/// and `INStartVideoCallIntent` in `NSUserActivityTypes`. An AppDelegate `continue userActivity`
+/// method is not called under the SwiftUI lifecycle.
 ///
 /// The SDK never joins rooms. React to `callStatus` becoming `.connecting`, join, then call
 /// `reportConnected()` within the answer deadline (10 s by default).
