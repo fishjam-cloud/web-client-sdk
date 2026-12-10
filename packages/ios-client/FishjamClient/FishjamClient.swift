@@ -384,7 +384,8 @@ extension FishjamClient {
         }
     }
 
-    /// iOS stops the camera in the background unless the capture session allows multitasking access.
+    /// Multitasking camera access keeps the camera running in Picture in Picture and iPad multitasking.
+    /// In the background iOS still pauses it.
     /// The capture session may not exist when the call starts, so this runs again as the app resigns active.
     private func observeCameraAccess() {
         let apply: (Notification) -> Void = { [weak self] _ in

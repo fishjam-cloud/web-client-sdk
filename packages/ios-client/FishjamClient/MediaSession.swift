@@ -395,7 +395,7 @@ final class MediaSession: NSObject, RTCPeerConnectionDelegate {
         return OpenedCamera(track: track, device: try requireListedCamera(cameraDevices(), deviceId: device.uniqueID))
     }
 
-    /// Keeps the camera running while the app is in the background, during a CallKit video call.
+    /// Keeps the camera running in Picture in Picture and iPad multitasking during a CallKit video call.
     func setMultitaskingCameraAccess(_ enabled: Bool) {
         queue.async {
             guard let capturer = self.capturer else { return }
