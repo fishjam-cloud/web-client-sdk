@@ -633,7 +633,7 @@ fun JoinScreen() {
                     },
                     modifier = Modifier.testTag("custom-video")
                 ) {
-                    Text(if (videoFile != null) "Video on" else "Video off")
+                    Text(if (videoFile != null) "Video file on" else "Video file off")
                 }
                 Button(
                     onClick = {
