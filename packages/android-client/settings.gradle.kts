@@ -17,3 +17,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "android-client"
 include(":client")
+include(":client-voip")
