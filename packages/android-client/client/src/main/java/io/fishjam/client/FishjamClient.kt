@@ -279,7 +279,9 @@ class FishjamClient(
 
     /**
      * Sends [payload] to every other peer, on the reliable channel when [reliable] is `true`,
-     * otherwise on the lossy one. When the channel is not open the error goes to [dataChannelError].
+     * otherwise on the lossy one. When the channel is not open, or the encoded message is over
+     * 64 KB (65,536 bytes, including a few bytes of framing), the error goes to [dataChannelError]
+     * and the channel stays open.
      */
     fun publishData(payload: ByteArray, reliable: Boolean) {
         try {

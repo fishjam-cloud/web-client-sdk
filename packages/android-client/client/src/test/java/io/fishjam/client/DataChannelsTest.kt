@@ -106,6 +106,37 @@ class DataChannelsTest {
         assertArrayEquals(byteArrayOf(9, 1, 2), link(DataChannelType.Lossy).sent.single())
     }
 
+    @Test
+    fun publishOverTheLimitThrowsAndDoesNotSend() {
+        val channels = channels()
+        channels.start()
+        channels.createLinks()
+        channels.openBoth()
+
+        var thrown: IllegalStateException? = null
+        try {
+            channels.publish(ByteArray(DATA_CHANNEL_MESSAGE_BYTE_LIMIT), reliable = true)
+        } catch (error: IllegalStateException) {
+            thrown = error
+        }
+
+        assertTrue(thrown?.message?.contains(DATA_CHANNEL_MESSAGE_BYTE_LIMIT.toString()) == true)
+        assertTrue(link(DataChannelType.Reliable).sent.isEmpty())
+        assertTrue(channels.ready.value)
+    }
+
+    @Test
+    fun publishAtTheLimitSends() {
+        val channels = channels()
+        channels.start()
+        channels.createLinks()
+        channels.openBoth()
+
+        channels.publish(ByteArray(DATA_CHANNEL_MESSAGE_BYTE_LIMIT - 1), reliable = true)
+
+        assertEquals(DATA_CHANNEL_MESSAGE_BYTE_LIMIT, link(DataChannelType.Reliable).sent.single().size)
+    }
+
     @Test(expected = IllegalStateException::class)
     fun publishBeforeReadyThrows() {
         channels().publish(byteArrayOf(1), reliable = true)

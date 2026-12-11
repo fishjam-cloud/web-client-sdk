@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.webrtc.DataChannel
 import org.webrtc.PeerConnection
 
+/** WebRTC closes the channel when one message, including framing, is larger than this. */
+internal const val DATA_CHANNEL_MESSAGE_BYTE_LIMIT = 65_536
+
 /** The server accepts only these two labels. */
 internal enum class DataChannelType(val label: String, val ordered: Boolean, val maxRetransmits: Int) {
     Reliable("reliable", ordered = true, maxRetransmits = -1),
@@ -138,7 +141,14 @@ internal class DataChannels(
             } ?: throw IllegalStateException(
                 "Data channel ${type.label} is not open. Call initializeDataChannel() first."
             )
-        if (!link.send(encode(payload))) {
+        val encoded = encode(payload)
+        if (encoded.size > DATA_CHANNEL_MESSAGE_BYTE_LIMIT) {
+            throw IllegalStateException(
+                "Data channel message is ${encoded.size} bytes. " +
+                    "The limit is $DATA_CHANNEL_MESSAGE_BYTE_LIMIT bytes, including framing."
+            )
+        }
+        if (!link.send(encoded)) {
             Log.w(TAG, "Data channel ${type.label} send failed")
         }
     }
