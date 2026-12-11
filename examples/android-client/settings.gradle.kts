@@ -24,3 +24,5 @@ rootProject.name = "android-client-example"
 include(":app")
 include(":client")
 project(":client").projectDir = file("../../packages/android-client/client")
+include(":client-voip")
+project(":client-voip").projectDir = file("../../packages/android-client/client-voip")

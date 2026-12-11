@@ -81,6 +81,7 @@ ktlint {
 
 dependencies {
     implementation(project(":client"))
+    implementation(project(":client-voip"))
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
