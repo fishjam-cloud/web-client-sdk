@@ -15,7 +15,7 @@ Both apps join the same Fishjam room for audio.
 ```
 
 - The SDK rings the phone and tracks the call state. It **does not join the Fishjam room**. Your app joins when `VoIP.callStatus` becomes `Connecting`, then calls `VoIP.reportConnected()`.
-- `voip-test-server/` is a small local server that sends the push. A real app would use its own backend.
+- [`../voip-test-server`](../voip-test-server) is a small local server that sends the push. A real app would use its own backend.
 
 ## What you need
 
@@ -34,20 +34,20 @@ Both apps join the same Fishjam room for audio.
 1. Open the [Firebase console](https://console.firebase.google.com) and click **Add project**. Turn Google Analytics off.
 2. Click **Add app** → Android. Use the package name `io.fishjam.example`.
 3. Download `google-services.json` and save it as `app/google-services.json` in this folder. The build applies the Google Services plugin only when this file exists. Without it, the app builds but never gets a push token.
-4. Open Project settings → **Service accounts** → **Generate new private key**. Save the file as `voip-test-server/firebase-service-account.json`.
+4. Open Project settings → **Service accounts** → **Generate new private key**. Save the file as `../voip-test-server/firebase-service-account.json`.
 
 Never commit `google-services.json` or `firebase-service-account.json`. They hold secrets.
 
 ## Step 3: Start the test server
 
 ```sh
-cd voip-test-server
-npm install
+cd ../voip-test-server
 cp .env.example .env
-npm start
+yarn install
+yarn start
 ```
 
-1. In `voip-test-server/.env`, check that `GOOGLE_APPLICATION_CREDENTIALS=./firebase-service-account.json`.
+1. In `../voip-test-server/.env`, check that `GOOGLE_APPLICATION_CREDENTIALS=./firebase-service-account.json`.
 2. Find the computer's Wi-Fi address. You need it in step 5:
 
    ```sh

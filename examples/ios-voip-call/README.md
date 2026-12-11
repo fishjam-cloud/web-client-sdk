@@ -15,7 +15,7 @@ Both apps join the same Fishjam room for audio.
 ```
 
 - The SDK rings the phone and tracks the call state. It **does not join the Fishjam room**. Your app joins when `VoIP.shared.callStatus` becomes `.connecting`, then calls `reportConnected()`.
-- `voip-test-server/` is a small local server that sends the push. A real app would use its own backend.
+- [`../voip-test-server`](../voip-test-server) is a small local server that sends the push. A real app would use its own backend.
 
 ## What you need
 
@@ -33,21 +33,16 @@ Both apps join the same Fishjam room for audio.
 
 The server needs a certificate to send VoIP pushes to your iPhone.
 
-**If a teammate gave you a combined `.pem` file** (certificate and private key in one file):
+The certificate must be issued for bundle ID `io.fishjam.example.voipcall` and for the Apple team in `project.yml`. Debug builds use the sandbox push host.
 
-1. Save it as `voip-test-server/apns.pem`.
-2. Skip to step 3.
-
-It works only for bundle ID `io.fishjam.example.voipcall` and team `J5FM626PE2`, and only in Debug builds.
-
-**To make your own certificate:**
+**To make the certificate:**
 
 1. In the Apple Developer portal, open **Identifiers** and create the App ID `io.fishjam.example.voipcall` with **Push Notifications** on.
 2. On your Mac, open Keychain Access → menu **Keychain Access** → **Certificate Assistant** → **Request a Certificate From a Certificate Authority**. Enter your email, choose **Saved to disk**, and save the `.certSigningRequest` file.
 3. In the portal, open **Certificates** and click **+**. Choose **VoIP Services Certificate**. If it is not listed, choose **Apple Push Notification service SSL (Sandbox & Production)**.
 4. Choose the App ID from step 1, upload the `.certSigningRequest`, and download the `.cer` file.
 5. Double-click the `.cer`. In Keychain Access → **My Certificates**, expand the new certificate so the private key shows under it.
-6. Select the certificate → **File** → **Export Items…** → **Personal Information Exchange (.p12)**. Set a password and save as `voip-test-server/apns-voip.p12`.
+6. Select the certificate → **File** → **Export Items…** → **Personal Information Exchange (.p12)**. Set a password and save as `../voip-test-server/apns-voip.p12`.
 
 The certificate expires after one year. To renew, repeat steps 2 to 6.
 
@@ -56,12 +51,12 @@ Never commit `apns.pem`, `.p12` files, or `.env`. They hold secrets.
 ## Step 3: Start the test server
 
 ```sh
-cd voip-test-server
-npm install
+cd ../voip-test-server
 cp .env.example .env
+yarn install
 ```
 
-Edit `voip-test-server/.env`:
+Edit `../voip-test-server/.env`:
 
 - Combined `.pem`: keep `APNS_PEM_PATH=./apns.pem`.
 - Own `.p12`: remove `APNS_PEM_PATH`, set `APNS_P12_PATH=./apns-voip.p12` and `APNS_P12_PASSWORD=<your password>`.
@@ -70,7 +65,7 @@ Edit `voip-test-server/.env`:
 Then:
 
 ```sh
-npm start
+yarn start
 ipconfig getifaddr en0
 ```
 
@@ -80,13 +75,13 @@ The `GOOGLE_APPLICATION_CREDENTIALS` setting is for Android. Ignore it if you on
 
 ## Step 4: Build and install the app
 
-1. Check the signing values in `project.yml`: bundle ID `io.fishjam.example.voipcall` and team `J5FM626PE2`. The certificate works only for the bundle ID and team it was issued for.
-   - If you use your own Apple team, change the team and the bundle IDs in `project.yml`. Change `IOS_BUNDLE_ID` in `voip-test-server/.env` to match, and use a certificate from your own team.
+1. Check the signing values in `project.yml`: bundle ID `io.fishjam.example.voipcall` and the Apple team. The certificate works only for the bundle ID and team it was issued for.
+   - To use another team, change the team and the bundle IDs in `project.yml`. Change `IOS_BUNDLE_ID` in `../voip-test-server/.env` to the same bundle ID, and use a certificate from that team.
 2. Plug in the iPhone and unlock it.
 3. Run:
 
    ```sh
-   cd web-client-sdk/examples/ios-client
+   cd web-client-sdk/examples/ios-voip-call
    yarn start
    ```
 
