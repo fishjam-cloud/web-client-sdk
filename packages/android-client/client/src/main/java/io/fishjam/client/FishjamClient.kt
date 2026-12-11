@@ -82,7 +82,9 @@ class FishjamClient(
 
     private val _roomState = MutableStateFlow(RoomState.Empty)
 
-    /** Local peer and remote peers. [RoomState.Empty] before join and after [leaveRoom]. */
+    /**
+     * Local peer and remote peers. Before join and after [leaveRoom], only the camera preview while the camera is on.
+     */
     val roomState: StateFlow<RoomState> = _roomState.asStateFlow()
 
     /** `true` while the camera is started, including before the peer is connected. */
@@ -474,7 +476,7 @@ class FishjamClient(
     /** Starts the camera and returns its video track. Returns the running track when the camera is already on. */
     suspend fun startCamera(): VideoTrack = camera.start()
 
-    /** Stops the camera and unpublishes it. */
+    /** Stops the camera. Its published track stays in the room, paused, until the next [startCamera]. */
     suspend fun stopCamera() = camera.stop()
 
     /** Starts the camera when it is off, and stops it when it is on. */
@@ -507,7 +509,7 @@ class FishjamClient(
      */
     suspend fun startMicrophone(): AudioTrack = microphone.start()
 
-    /** Stops the microphone and unpublishes it. */
+    /** Stops the microphone. Its published track stays in the room, paused, until the next [startMicrophone]. */
     suspend fun stopMicrophone() = microphone.stop()
 
     /** Starts the microphone when it is off, and stops it when it is on. */

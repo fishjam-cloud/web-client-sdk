@@ -14,7 +14,9 @@ import uniffi.fishjam_core.CoreTrackState
 import uniffi.fishjam_core.CoreTrackType
 import uniffi.fishjam_core.CoreVadStatus
 
-/** Server metadata for one track: its type, whether it is paused, and an optional display name. */
+/**
+ * Metadata the publishing peer sets on a track: its type, whether it is paused, and the peer's display name, if any.
+ */
 data class TrackMetadata(
     val type: String,
     val paused: Boolean,
@@ -62,7 +64,10 @@ data class PeerWithTracks(
     val customAudioTracks: List<Track>
 )
 
-/** The local peer and the remote peers currently in the room. [Empty] before join and after leave. */
+/**
+ * The local peer and the remote peers currently in the room. Before join and after leave there are no remote peers,
+ * and [localPeer] holds only the camera preview while the camera is on, otherwise null.
+ */
 data class RoomState(
     val localPeer: PeerWithTracks?,
     val remotePeers: List<PeerWithTracks>
