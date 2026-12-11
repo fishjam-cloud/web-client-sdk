@@ -5824,9 +5824,21 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@fishjam-example/android-voip-call@workspace:examples/android-voip-call":
+  version: 0.0.0-use.local
+  resolution: "@fishjam-example/android-voip-call@workspace:examples/android-voip-call"
+  languageName: unknown
+  linkType: soft
+
 "@fishjam-example/ios-client@workspace:examples/ios-client":
   version: 0.0.0-use.local
   resolution: "@fishjam-example/ios-client@workspace:examples/ios-client"
+  languageName: unknown
+  linkType: soft
+
+"@fishjam-example/ios-voip-call@workspace:examples/ios-voip-call":
+  version: 0.0.0-use.local
+  resolution: "@fishjam-example/ios-voip-call@workspace:examples/ios-voip-call"
   languageName: unknown
   linkType: soft
 

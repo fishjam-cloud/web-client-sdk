@@ -38,7 +38,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.AlertDialog
@@ -48,12 +47,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -111,8 +110,6 @@ import io.fishjam.client.SandboxVideoCodec
 import io.fishjam.client.Variant
 import io.fishjam.client.VideoConfig
 import io.fishjam.client.VideoView
-import io.fishjam.client.voip.VoIP
-import io.fishjam.client.voip.VoIPCallStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -142,7 +139,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        VoIP.attach(applicationContext)
         setContent {
             MaterialTheme {
                 ExampleTabs()
@@ -151,24 +147,18 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class ExampleScreen { Home, Room, Livestream, Voip }
+private enum class ExampleScreen { Home, Room, Livestream }
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun ExampleTabs() {
     var screenName by rememberSaveable { mutableStateOf(ExampleScreen.Home.name) }
     val screen = ExampleScreen.valueOf(screenName)
-    val callStatus by VoIP.callStatus.collectAsState()
     val livestream = screen == ExampleScreen.Livestream
     val context = LocalContext.current
     val view = LocalView.current
     val darkTheme = isSystemInDarkTheme()
-    LaunchedEffect(callStatus) {
-        if (callStatus != VoIPCallStatus.Available) {
-            screenName = ExampleScreen.Voip.name
-        }
-    }
-    BackHandler(enabled = screen != ExampleScreen.Home && callStatus == VoIPCallStatus.Available) {
+    BackHandler(enabled = screen != ExampleScreen.Home) {
         screenName = ExampleScreen.Home.name
     }
     SideEffect {
@@ -185,10 +175,7 @@ private fun ExampleTabs() {
                 TopAppBar(
                     title = { Text(screen.name) },
                     navigationIcon = {
-                        IconButton(
-                            onClick = { screenName = ExampleScreen.Home.name },
-                            enabled = callStatus == VoIPCallStatus.Available
-                        ) {
+                        IconButton(onClick = { screenName = ExampleScreen.Home.name }) {
                             Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
                         }
                     }
@@ -202,7 +189,6 @@ private fun ExampleTabs() {
                     ExampleMenu(open = { screenName = it.name })
                 ExampleScreen.Room -> JoinScreen()
                 ExampleScreen.Livestream -> LivestreamViewerScreen()
-                ExampleScreen.Voip -> VoIPCallScreen()
             }
         }
     }
@@ -220,13 +206,12 @@ private fun ExampleMenu(open: (ExampleScreen) -> Unit) {
             Icon(Icons.Filled.Videocam, contentDescription = null)
             Text("Room")
         }
-        Button(onClick = { open(ExampleScreen.Livestream) }, modifier = Modifier.fillMaxWidth().testTag("open-livestream")) {
+        Button(
+            onClick = { open(ExampleScreen.Livestream) },
+            modifier = Modifier.fillMaxWidth().testTag("open-livestream")
+        ) {
             Icon(Icons.Filled.Radio, contentDescription = null)
             Text("Livestream")
-        }
-        Button(onClick = { open(ExampleScreen.Voip) }, modifier = Modifier.fillMaxWidth().testTag("open-voip")) {
-            Icon(Icons.Filled.Phone, contentDescription = null)
-            Text("VoIP")
         }
     }
 }
@@ -1128,7 +1113,6 @@ private suspend fun prepareDevices(
             onStatus(PERMISSIONS_DENIED, true)
             return
         }
-        if (VoIP.callStatus.value != VoIPCallStatus.Available) return
         onStatus(INITIALIZING_CAMERA, false)
         try {
             client.initializeDevices(enableVideo = true, enableAudio = true)
