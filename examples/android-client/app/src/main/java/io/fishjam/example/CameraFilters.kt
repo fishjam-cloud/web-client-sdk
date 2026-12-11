@@ -64,7 +64,7 @@ private class CameraFilterProcessor(
     private val node = RenderNode("camera-filter")
     private val renderers: List<HardwareBufferRenderer>
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val segmenter by lazy {
+    private val segmenterLazy = lazy {
         Segmentation.getClient(
             SelfieSegmenterOptions.Builder()
                 .setDetectorMode(SelfieSegmenterOptions.STREAM_MODE)
@@ -72,6 +72,7 @@ private class CameraFilterProcessor(
                 .build()
         )
     }
+    private val segmenter by segmenterLazy
     private val running = AtomicBoolean(false)
     private val frameInFlight = AtomicBoolean(false)
     private var slot = 0
@@ -100,6 +101,10 @@ private class CameraFilterProcessor(
         camera.removeSink(this)
         running.set(false)
         handler.post {
+            // process() runs on this thread, so it has finished. Skip close when Blur never created one.
+            if (segmenterLazy.isInitialized()) {
+                runCatching { segmenter.close() }
+            }
             renderers.forEach { renderer -> runCatching { renderer.close() } }
             runBlocking { track.stop() }
             runCatching { pool.dispose() }
