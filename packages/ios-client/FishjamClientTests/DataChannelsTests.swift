@@ -110,6 +110,33 @@ final class DataChannelsTests: XCTestCase {
         XCTAssertEqual(link(.lossy).sent, [Data([9, 1, 2])])
     }
 
+    func testPublishOverTheLimitThrowsAndDoesNotSend() {
+        let channels = makeChannels()
+        _ = channels.start()
+        createLinks(channels)
+        openAll(channels)
+
+        XCTAssertThrowsError(
+            try channels.publish(Data(count: dataChannelMessageByteLimit), reliable: true)
+        ) { error in
+            XCTAssertTrue(error.localizedDescription.contains(String(dataChannelMessageByteLimit)))
+        }
+        XCTAssertTrue(link(.reliable).sent.isEmpty)
+        XCTAssertTrue(channels.state.ready)
+    }
+
+    func testPublishAtTheLimitSends() throws {
+        let channels = makeChannels()
+        _ = channels.start()
+        createLinks(channels)
+        openAll(channels)
+
+        try channels.publish(Data(count: dataChannelMessageByteLimit - 1), reliable: true)
+
+        XCTAssertEqual(link(.reliable).sent.count, 1)
+        XCTAssertEqual(link(.reliable).sent.first?.count, dataChannelMessageByteLimit)
+    }
+
     func testPublishBeforeReadyThrows() {
         XCTAssertThrowsError(try makeChannels().publish(Data([1]), reliable: true))
     }

@@ -1,6 +1,9 @@
 import Foundation
 import WebRTC
 
+/// WebRTC closes the channel when one message, including framing, is larger than this.
+let dataChannelMessageByteLimit = 65_536
+
 /// The server accepts only these two labels.
 enum DataChannelType: String, CaseIterable {
     case reliable
@@ -169,7 +172,14 @@ final class DataChannels: @unchecked Sendable {
         guard let link else {
             throw DataChannelError("Data channel \(type.label) is not open. Call initializeDataChannel() first.")
         }
-        if !link.send(encode(payload)) {
+        let encoded = encode(payload)
+        if encoded.count > dataChannelMessageByteLimit {
+            throw DataChannelError(
+                "Data channel message is \(encoded.count) bytes. " +
+                    "The limit is \(dataChannelMessageByteLimit) bytes, including framing."
+            )
+        }
+        if !link.send(encoded) {
             NSLog("Fishjam: data channel %@ send failed", type.label)
         }
     }
