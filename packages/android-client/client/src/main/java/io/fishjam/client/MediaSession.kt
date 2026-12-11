@@ -476,7 +476,7 @@ internal class MediaSession(
         val track = localVideo
         localVideo = null
         if (track != null) {
-            stopSender(track)
+            detachSender(track)
             runCatching { track.setEnabled(false) }
             forgetLocalTrack(track)
         }
@@ -491,7 +491,7 @@ internal class MediaSession(
         val track = localAudio
         localAudio = null
         if (track != null) {
-            stopSender(track)
+            detachSender(track)
             runCatching { track.setEnabled(false) }
             forgetLocalTrack(track)
             runCatching { track.dispose() }
@@ -599,6 +599,15 @@ internal class MediaSession(
             .defaultDisplay
             .getRealMetrics(metrics)
         return screenCaptureSizeFor(metrics.widthPixels, metrics.heightPixels, SCREEN_CAPTURE_MAX_EDGE)
+    }
+
+    /** Takes [track] off its sender and leaves the transceiver sendonly. */
+    private fun detachSender(track: MediaStreamTrack) {
+        val pc = connection ?: return
+        val webrtcId = webrtcIdFor(track)
+        pc.transceivers.filter { senderHolds(it.sender, track, webrtcId) }.forEach { transceiver ->
+            runCatching { transceiver.sender.setTrack(null, false) }
+        }
     }
 
     private fun stopSender(track: MediaStreamTrack) {
