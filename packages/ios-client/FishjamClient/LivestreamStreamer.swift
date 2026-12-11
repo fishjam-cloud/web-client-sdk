@@ -14,7 +14,8 @@ import WebRTC
 public final class LivestreamStreamer: ObservableObject {
     /// `true` while the peer connection is connected.
     @Published public private(set) var isConnected = false
-    /// The error of the last `connect`, or `nil`. Cleared when the next `connect` starts.
+    /// The error of the last `connect`, or `connectionLost` when a drop ended the stream.
+    /// `nil` after a connect that succeeded. Cleared when the next `connect` starts.
     @Published public private(set) var error: LivestreamError?
 
     private let client: FishjamClient
@@ -126,7 +127,7 @@ public final class LivestreamStreamer: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 if dropped {
-                    self.stop(target)
+                    if self.stop(target) { self.error = .connectionLost }
                 } else if self.session === target, !target.isStopped {
                     self.isConnected = connected
                 }
@@ -183,8 +184,8 @@ public final class LivestreamStreamer: ObservableObject {
         stop(target)
     }
 
-    private func stop(_ target: Session) {
-        guard target.markStopped() else { return }
+    private func stop(_ target: Session) -> Bool {
+        guard target.markStopped() else { return false }
         if session === target {
             session = nil
             isConnected = false
@@ -196,6 +197,7 @@ public final class LivestreamStreamer: ObservableObject {
             let token = target.token
             Task.detached { await signaling.delete(resource: resource, token: token) }
         }
+        return true
     }
 }
 

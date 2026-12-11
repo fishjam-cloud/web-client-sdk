@@ -248,6 +248,7 @@ struct LivestreamStreamerView: View {
         case .unauthorized: return "Unauthorized: the streamer token was rejected"
         case .streamNotFound: return "Stream not found"
         case .streamerAlreadyConnected: return "A streamer is already connected to this room"
+        case .connectionLost: return "The connection dropped"
         case .unknownError: return "Could not start the livestream"
         }
     }
