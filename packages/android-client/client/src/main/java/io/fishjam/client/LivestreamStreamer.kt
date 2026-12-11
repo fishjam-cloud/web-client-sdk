@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.webrtc.AudioTrack
 import org.webrtc.PeerConnection
+import org.webrtc.RtpSender
 import org.webrtc.RtpTransceiver
 import org.webrtc.SessionDescription
 import org.webrtc.VideoTrack
@@ -37,9 +38,10 @@ private const val DISCONNECTED_WHILE_CONNECTING = "The livestream was disconnect
  * Publishes a WHIP livestream from tracks created by [client], independent of any room connection.
  *
  * Start the camera or microphone on [client], then call [connect] with those tracks and a streamer token.
- * At least one of [video] or [audio] is required. Calling [connect] again replaces the stream that is
- * already running. If the connection drops after it was established, the streamer disconnects.
- * [disconnect] does not stop the camera or microphone: [client] owns those tracks.
+ * At least one of [video] or [audio] is required. Calling [connect] again starts a new stream and viewers
+ * disconnect. Use [replaceVideoTrack] to switch the video of the live stream. If the connection drops
+ * after it was established, the streamer disconnects. [disconnect] does not stop the camera or microphone:
+ * [client] owns those tracks.
  */
 class LivestreamStreamer(
     private val client: FishjamClient,
@@ -103,6 +105,25 @@ class LivestreamStreamer(
         stopCurrent()
     }
 
+    /**
+     * Switches the video of the live stream. Viewers stay connected. `null` pauses the video.
+     * Does nothing when the streamer is not connected.
+     *
+     * Throws [IllegalStateException] when this stream started without video. WHIP cannot add a track
+     * without a new negotiation.
+     */
+    fun replaceVideoTrack(track: VideoTrack?) {
+        val sender =
+            synchronized(lock) {
+                val current = session ?: return
+                if (!_isConnected.value) return
+                current.videoSender
+            } ?: throw IllegalStateException(
+                "This livestream started without video. WHIP cannot add a track without a new negotiation."
+            )
+        sender.setTrack(track, false)
+    }
+
     /** WebRTC stats of the connection. Empty when not connected. */
     suspend fun getStatistics(): List<RtcStats> {
         val connection = synchronized(lock) { session?.connection } ?: return emptyList()
@@ -162,7 +183,7 @@ class LivestreamStreamer(
                 val connection = checkNotNull(target.connection)
                 val sendOnly =
                     RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_ONLY)
-                if (video != null) connection.addTransceiver(video, sendOnly)
+                if (video != null) target.videoSender = connection.addTransceiver(video, sendOnly).sender
                 if (audio != null) connection.addTransceiver(audio, sendOnly)
 
                 connection.setLocalDescriptionAwait(connection.createOfferAwait())
@@ -267,6 +288,9 @@ class LivestreamStreamer(
 
         @Volatile
         var connection: PeerConnection? = null
+
+        @Volatile
+        var videoSender: RtpSender? = null
 
         @Volatile
         private var wasConnected = false

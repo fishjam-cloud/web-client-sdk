@@ -90,7 +90,6 @@ fun LivestreamStreamerScreen() {
     var screen by remember { mutableStateOf<VideoTrack?>(null) }
     var audio by remember { mutableStateOf<AudioTrack?>(null) }
     var screenMode by rememberSaveable { mutableStateOf(false) }
-    var token by remember { mutableStateOf<String?>(null) }
     var connectJob by remember { mutableStateOf<Job?>(null) }
 
     val preview = if (screenMode) screen else camera
@@ -124,15 +123,14 @@ fun LivestreamStreamerScreen() {
         }
     }
 
-    // Replaces the live stream's video. Does nothing when not streaming.
-    suspend fun reconnect(track: VideoTrack?) {
-        val streamToken = token ?: return
+    // Switches the video on the live stream. Viewers stay connected. Does nothing when not streaming.
+    fun switchVideo(track: VideoTrack?) {
         if (!streamer.isConnected.value) return
         if (track == null && audio == null) {
             streamer.disconnect()
             return
         }
-        streamer.connect(video = track, audio = audio, token = streamToken)
+        streamer.replaceVideoTrack(track)
     }
 
     fun start() {
@@ -146,7 +144,6 @@ fun LivestreamStreamerScreen() {
                         SandboxApi(BuildConfig.FISHJAM_SDK_API_URL)
                             .getSandboxLivestream(roomName.trim())
                             .streamerToken
-                    token = streamToken
                     val video = if (screenMode) screen else camera
                     streamer.connect(video = video, audio = audio, token = streamToken)
                 } catch (cancelled: CancellationException) {
@@ -172,7 +169,7 @@ fun LivestreamStreamerScreen() {
                     screenMode = false
                     client.stopScreenShare()
                     screen = null
-                    reconnect(camera)
+                    switchVideo(camera)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: LivestreamException) {
@@ -197,7 +194,7 @@ fun LivestreamStreamerScreen() {
                     val track = client.startScreenShare()
                     screen = track
                     screenMode = true
-                    reconnect(track)
+                    switchVideo(track)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: LivestreamException) {
