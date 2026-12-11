@@ -130,9 +130,17 @@ public final class LivestreamStreamer: ObservableObject {
         guard let local = connection.localDescription?.sdp else { throw LivestreamError.unknownError }
 
         let answer = try await signaling.postOffer(url: url, token: target.token, offerSdp: local)
+        if target.isStopped {
+            let signaling = signaling
+            let token = target.token
+            if let resource = answer.resource {
+                Task.detached { await signaling.delete(resource: resource, token: token) }
+            }
+            throw CancellationError()
+        }
         target.resource = answer.resource
         try await connection.setRemoteDescription(RTCSessionDescription(type: .answer, sdp: answer.sdp))
-        if target.isStopped { throw LivestreamError.unknownError }
+        if target.isStopped { throw CancellationError() }
     }
 
     /// A `disconnect()` while connecting is not an error: it cancels the call instead.
