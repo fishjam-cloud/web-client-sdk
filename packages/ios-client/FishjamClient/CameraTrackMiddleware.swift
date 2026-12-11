@@ -21,13 +21,13 @@ final class CameraTrackMiddleware<Track: AnyObject> {
     nonisolated init() {}
 
     /// Applies `next` to `raw`, the open camera track, and gives `publish` the track to send.
-    /// `publish` runs before the old output is cleared, so the room keeps sending a track.
+    /// `publish` finishes before the old output is cleared, so the room keeps sending a track.
     /// With no `raw`, the camera is off: only the old output is cleared.
     /// Throws when `next` throws. The old output keeps running then.
     func update(
         _ next: ((Track) async throws -> MiddlewareOutput<Track>)?,
         raw: Track?,
-        publish: (Track) throws -> Void
+        publish: @MainActor (Track) async throws -> Void
     ) async throws {
         nextRequest += 1
         let request = nextRequest
@@ -41,7 +41,7 @@ final class CameraTrackMiddleware<Track: AnyObject> {
             clear(output)
             return
         }
-        try publish(output?.track ?? raw)
+        try await publish(output?.track ?? raw)
         let previous = running
         running = output
         clear(previous)

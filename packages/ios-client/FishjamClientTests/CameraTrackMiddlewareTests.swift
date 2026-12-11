@@ -35,7 +35,7 @@ final class CameraTrackMiddlewareTests: XCTestCase {
     private var events: [String] = []
     private let raw = FakeTrack("raw")
 
-    private func record(_ track: FakeTrack) {
+    private func record(_ track: FakeTrack) async {
         events.append("publish:\(track.name)")
     }
 

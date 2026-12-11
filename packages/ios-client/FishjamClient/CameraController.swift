@@ -92,7 +92,9 @@ final class CameraController: ObservableObject {
             (self.host.captureGeneration, self.epoch.advance())
         }
         await MainActor.run { self.host.muteLocalSource(sourceId: cameraSourceId) }
-        // Clean up the middleware output before the camera is disposed, so nothing still reads from it.
+        // The mute event is queued on the main queue before muteLocalSource returns. Clear the middleware
+        // after that turn, then stop the camera, so onClear does not stop a track still being sent.
+        await waitForMainQueue()
         await trackMiddleware.release()
         await host.session.stopCamera(generation: generation)
         await MainActor.run {
@@ -225,12 +227,14 @@ final class CameraController: ObservableObject {
 
     private func applyMiddleware(_ next: TrackMiddleware?, raw: VideoTrack?, generation: Int) async throws {
         try await trackMiddleware.update(next.map(Self.asOutput), raw: raw) { track in
-            try showAndPublish(track, generation: generation)
+            try await showAndPublish(track, generation: generation)
         }
     }
 
     /// Shows `track` as the local preview and publishes it as the camera.
-    private func showAndPublish(_ track: VideoTrack, generation: Int) throws {
+    /// Returns after the main queue has handled the core event for that publish.
+    @MainActor
+    private func showAndPublish(_ track: VideoTrack, generation: Int) async throws {
         host.setLocalCamera(track)
         try host.publishSource(
             cameraSourceId,
@@ -239,6 +243,18 @@ final class CameraController: ObservableObject {
             type: .camera,
             generation: generation
         )
+        await waitForMainQueue()
+    }
+
+    /// One turn of the main queue. The core queues its event there before `setLocalSource` and
+    /// `muteLocalSource` return, so that event runs before this returns.
+    @MainActor
+    private func waitForMainQueue() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async {
+                continuation.resume()
+            }
+        }
     }
 
     private static func asOutput(

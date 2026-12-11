@@ -2,8 +2,8 @@ import Foundation
 import WebRTC
 
 /// What a `TrackMiddleware` returns: the track to publish, and an optional cleanup.
-/// `onClear` runs once, when the middleware is replaced or the camera stops. The SDK does not stop `track`:
-/// stop it in `onClear` when you made it with `createCustomVideoTrack()`.
+/// `onClear` runs once, after the new track has replaced the old one in the room, or after the camera is muted.
+/// The SDK does not stop `track`: stop it in `onClear` when you made it with `createCustomVideoTrack()`.
 public struct MiddlewareResult {
     public let track: VideoTrack
     public let onClear: (() -> Void)?
