@@ -3,7 +3,10 @@ package io.fishjam.client
 import java.io.BufferedInputStream
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -296,5 +299,45 @@ class WhepSignalingTest {
         whip.delete("$baseUrl/api/v1/live/api/whip/resource-1", "secret")
         assertEquals("DELETE", requests.last().method)
         assertEquals("/api/v1/live/api/whip/resource-1", requests.last().path)
+    }
+}
+
+class LivestreamPublishResourcesTest {
+    @Test
+    fun aStopBeforeTheResourceArrivesLeavesTheDeleteToThePublisher() {
+        val resources = LivestreamPublishResources()
+
+        assertNull(resources.markStoppedAndTake())
+        assertEquals("resource-1", resources.publishOrTake("resource-1"))
+    }
+
+    @Test
+    fun aResourcePublishedBeforeStopIsTakenByStop() {
+        val resources = LivestreamPublishResources()
+
+        assertNull(resources.publishOrTake("resource-1"))
+        assertEquals("resource-1", resources.markStoppedAndTake())
+    }
+
+    @Test
+    fun theResourceIsDeletedByOnlyOneSide() {
+        val resources = LivestreamPublishResources()
+        val deleted = ConcurrentLinkedQueue<String>()
+        val start = CountDownLatch(1)
+        val done = CountDownLatch(2)
+        Thread {
+            start.await()
+            resources.markStoppedAndTake()?.let { deleted.add(it) }
+            done.countDown()
+        }.start()
+        Thread {
+            start.await()
+            resources.publishOrTake("resource-1")?.let { deleted.add(it) }
+            done.countDown()
+        }.start()
+        start.countDown()
+
+        assertTrue(done.await(2, TimeUnit.SECONDS))
+        assertEquals(listOf("resource-1"), deleted.toList())
     }
 }
