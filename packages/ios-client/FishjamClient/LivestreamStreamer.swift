@@ -9,6 +9,7 @@ import WebRTC
 /// disconnect. Use `replaceVideoTrack` to switch the video of the live stream. If the connection drops after it
 /// was established, the streamer disconnects. `disconnect()` does not stop the camera or microphone: `client`
 /// owns those tracks. Releasing the streamer also ends the stream; call `disconnect()` to stop earlier.
+/// In the background iOS pauses the camera; it keeps running only in Picture in Picture.
 @MainActor
 public final class LivestreamStreamer: ObservableObject {
     /// `true` while the peer connection is connected.
