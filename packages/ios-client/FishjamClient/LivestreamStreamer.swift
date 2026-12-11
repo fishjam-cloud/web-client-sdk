@@ -7,7 +7,8 @@ import WebRTC
 /// Start the camera or microphone on `client`, then call `connect` with those tracks and a streamer token.
 /// At least one of `video` or `audio` is required. Calling `connect` again replaces the stream that is already
 /// running. If the connection drops after it was established, the streamer disconnects. `disconnect()` does not
-/// stop the camera or microphone: `client` owns those tracks.
+/// stop the camera or microphone: `client` owns those tracks. Releasing the streamer also ends the stream;
+/// call `disconnect()` to stop earlier.
 @MainActor
 public final class LivestreamStreamer: ObservableObject {
     /// `true` while the peer connection is connected.
@@ -69,6 +70,17 @@ public final class LivestreamStreamer: ObservableObject {
     /// Stops publishing. Does nothing when nothing is publishing. The tracks keep running.
     public func disconnect() {
         stopCurrent()
+    }
+
+    deinit {
+        let current = session
+        guard let current, current.markStopped() else { return }
+        let resource = current.resource
+        let token = current.token
+        let signaling = signaling
+        current.connection?.close()
+        guard let resource else { return }
+        Task.detached { await signaling.delete(resource: resource, token: token) }
     }
 
     /// WebRTC stats of the connection. Empty when not connected.
