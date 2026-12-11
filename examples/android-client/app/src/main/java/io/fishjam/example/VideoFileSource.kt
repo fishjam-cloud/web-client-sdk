@@ -1,10 +1,10 @@
 package io.fishjam.example
 
 import android.content.Context
+import android.content.res.AssetFileDescriptor
 import android.media.ImageReader
-import android.media.MediaCodec
-import android.media.MediaExtractor
-import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
@@ -13,8 +13,8 @@ import androidx.annotation.RequiresApi
 import io.fishjam.client.ForwardVideoTrack
 
 /**
- * Decodes a bundled video onto an [ImageReader] and forwards each frame.
- * The decoder owns the buffers. Requires API 28.
+ * Plays a bundled video onto an [ImageReader] and forwards each frame.
+ * [MediaPlayer] keeps the file's frame rate. Requires API 28.
  */
 @RequiresApi(28)
 class VideoFileSource(
@@ -24,8 +24,7 @@ class VideoFileSource(
     private val asset = context.applicationContext.assets
     private val thread = HandlerThread("fishjam-video-file")
     private val handler: Handler
-    private var extractor: MediaExtractor? = null
-    private var codec: MediaCodec? = null
+    private var player: MediaPlayer? = null
     private var reader: ImageReader? = null
     private var running = false
 
@@ -40,38 +39,47 @@ class VideoFileSource(
     }
 
     fun stop() {
-        if (!running && extractor == null) return
+        if (!running && player == null) return
         running = false
         handler.post {
-            releaseDecoder()
+            releasePlayer()
             thread.quitSafely()
         }
         track.stop()
     }
 
     private fun startOnThread() {
+        if (!running) return
         val opened = asset.openFd("sample.mp4")
-        val extractor = MediaExtractor()
-        extractor.setDataSource(opened.fileDescriptor, opened.startOffset, opened.length)
-        opened.close()
-        val trackIndex = (0 until extractor.trackCount).firstOrNull { index ->
-            extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
-        } ?: run {
-            extractor.release()
-            return
+        try {
+            val (width, height) = videoSize(opened)
+            val reader = newReader(width, height)
+            reader.setOnImageAvailableListener({ imageReader -> onImage(imageReader) }, handler)
+            val player = MediaPlayer()
+            player.setDataSource(opened.fileDescriptor, opened.startOffset, opened.length)
+            player.setSurface(reader.surface)
+            player.isLooping = true
+            player.prepare()
+            player.setVolume(0f, 0f)
+            this.reader = reader
+            this.player = player
+            if (running) player.start()
+        } finally {
+            opened.close()
         }
-        extractor.selectTrack(trackIndex)
-        val format = extractor.getTrackFormat(trackIndex)
-        val mime = format.getString(MediaFormat.KEY_MIME) ?: return
-        val reader = newReader(format.getInteger(MediaFormat.KEY_WIDTH), format.getInteger(MediaFormat.KEY_HEIGHT))
-        reader.setOnImageAvailableListener({ imageReader -> onImage(imageReader) }, handler)
-        val codec = MediaCodec.createDecoderByType(mime)
-        codec.configure(format, reader.surface, null, 0)
-        codec.start()
-        this.extractor = extractor
-        this.reader = reader
-        this.codec = codec
-        pump()
+    }
+
+    private fun videoSize(opened: AssetFileDescriptor): Pair<Int, Int> {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(opened.fileDescriptor, opened.startOffset, opened.length)
+            val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            check(width > 0 && height > 0) { "sample video has no size" }
+            return width to height
+        } finally {
+            retriever.release()
+        }
     }
 
     private fun newReader(width: Int, height: Int): ImageReader {
@@ -102,36 +110,12 @@ class VideoFileSource(
         }
     }
 
-    private fun pump() {
-        val codec = codec ?: return
-        val extractor = extractor ?: return
-        if (!running) return
-        val inputIndex = codec.dequeueInputBuffer(0)
-        if (inputIndex >= 0) {
-            val input = codec.getInputBuffer(inputIndex)
-            val size = if (input == null) -1 else extractor.readSampleData(input, 0)
-            if (size < 0) {
-                codec.flush()
-                extractor.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
-            } else {
-                codec.queueInputBuffer(inputIndex, 0, size, extractor.sampleTime, 0)
-                extractor.advance()
-            }
-        }
-        val info = MediaCodec.BufferInfo()
-        val outputIndex = codec.dequeueOutputBuffer(info, 0)
-        if (outputIndex >= 0) {
-            codec.releaseOutputBuffer(outputIndex, true)
-        }
-        if (running) handler.post { pump() }
-    }
-
-    private fun releaseDecoder() {
-        runCatching { codec?.stop() }
-        runCatching { codec?.release() }
-        codec = null
-        runCatching { extractor?.release() }
-        extractor = null
+    private fun releasePlayer() {
+        val current = player
+        player = null
+        runCatching { current?.setSurface(null) }
+        runCatching { current?.release() }
+        reader?.setOnImageAvailableListener(null, null)
         val surface: Surface? = reader?.surface
         runCatching { reader?.close() }
         runCatching { surface?.release() }
