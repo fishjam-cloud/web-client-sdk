@@ -34,7 +34,7 @@ extension JoinView {
     }
 
     var videoFileButton: some View {
-        prominentButton(videoFile == nil ? "Video off" : "Video on", identifier: "custom-video") {
+        prominentButton(videoFile == nil ? "Video file off" : "Video file on", identifier: "custom-video") {
             notice = ""
             if let videoFile {
                 videoFile.stop()
