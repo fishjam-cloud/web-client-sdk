@@ -56,7 +56,7 @@ class CustomAudioTrack internal constructor(
         scheduler.stop()
         runCatching { track.setEnabled(false) }
         runCatching { source.dispose() }
-        // Unregister before dispose: the session reads the track id, which throws once disposed.
+        // The session stored the WebRTC id at registration, so dropping the track is safe after dispose.
         onStopped(track)
         runCatching { track.dispose() }
         runCatching { scheduler.close() }
