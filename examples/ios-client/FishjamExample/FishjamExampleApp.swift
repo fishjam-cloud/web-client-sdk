@@ -1,25 +1,13 @@
 import FishjamClient
 import SwiftUI
-import UIKit
 
 private let fishjamID = FishjamConfig.fishjamId
 
 @main
 struct FishjamExampleApp: App {
-    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-
     var body: some Scene {
         WindowGroup {
             ExampleHome()
-        }
-        .onContinueUserActivity("INStartCallIntent") { activity in
-            _ = VoIP.handleContinueUserActivity(activity)
-        }
-        .onContinueUserActivity("INStartAudioCallIntent") { activity in
-            _ = VoIP.handleContinueUserActivity(activity)
-        }
-        .onContinueUserActivity("INStartVideoCallIntent") { activity in
-            _ = VoIP.handleContinueUserActivity(activity)
         }
     }
 }
@@ -28,11 +16,10 @@ private enum ExampleScreen {
     case home
     case room
     case livestream
-    case voip
 }
 
 /// One screen at a time. The room client, and its microphone and camera, exist only
-/// while Room is open. A call opens VoIP and removes Room, which releases those tracks.
+/// while Room is open.
 private struct ExampleHome: View {
     @State private var screen = ExampleScreen.home
 
@@ -40,12 +27,7 @@ private struct ExampleHome: View {
         VStack(spacing: 0) {
             if screen != .home {
                 HStack {
-                    Button("Back") {
-                        if VoIP.shared.callStatus == .available {
-                            screen = .home
-                        }
-                    }
-                    .disabled(VoIP.shared.callStatus != .available)
+                    Button("Back") { screen = .home }
                     Spacer()
                     Text(screenTitle)
                         .font(.headline)
@@ -62,22 +44,6 @@ private struct ExampleHome: View {
                 JoinView()
             case .livestream:
                 LivestreamViewerView()
-            case .voip:
-                VoIPCallView()
-            }
-        }
-        .task {
-            while !Task.isCancelled {
-                if VoIP.shared.callStatus != .available, screen != .voip {
-                    screen = .voip
-                    UIApplication.shared.sendAction(
-                        #selector(UIResponder.resignFirstResponder),
-                        to: nil,
-                        from: nil,
-                        for: nil
-                    )
-                }
-                try? await Task.sleep(nanoseconds: 300_000_000)
             }
         }
     }
@@ -87,7 +53,6 @@ private struct ExampleHome: View {
         case .home: return ""
         case .room: return "Room"
         case .livestream: return "Livestream"
-        case .voip: return "VoIP"
         }
     }
 }
@@ -104,8 +69,6 @@ private struct ExampleMenu: View {
             Button("Room") { open(.room) }
                 .buttonStyle(.borderedProminent)
             Button("Livestream") { open(.livestream) }
-                .buttonStyle(.borderedProminent)
-            Button("VoIP") { open(.voip) }
                 .buttonStyle(.borderedProminent)
             Spacer()
         }
@@ -127,8 +90,8 @@ struct JoinView: View {
             videoConfig: .simulcast(sentQualities: [.low, .medium, .high])
         )
         client.screenShareConfig = ScreenShareConfig(
-            appGroupId: "group.io.fishjam.example.voipcall",
-            extensionBundleId: "io.fishjam.example.voipcall.ScreenBroadcastExtension"
+            appGroupId: "group.io.fishjam.ios.example",
+            extensionBundleId: "io.fishjam.ios.example.ScreenBroadcastExtension"
         )
         client.startLocalVoiceActivity()
         return client

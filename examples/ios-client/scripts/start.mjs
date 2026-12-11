@@ -14,7 +14,7 @@ import {
   startExample,
 } from "../../shared/start-example.mjs";
 
-const bundleId = "io.fishjam.example.voipcall";
+const bundleId = "io.fishjam.ios.example";
 
 const exampleDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

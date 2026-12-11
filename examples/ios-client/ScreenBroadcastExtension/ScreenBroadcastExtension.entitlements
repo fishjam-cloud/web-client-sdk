@@ -4,7 +4,7 @@
 <dict>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.io.fishjam.example.voipcall</string>
+		<string>group.io.fishjam.ios.example</string>
 	</array>
 </dict>
 </plist>
