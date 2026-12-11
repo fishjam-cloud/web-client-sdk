@@ -56,7 +56,8 @@ class FishjamClient(
 
     /**
      * When set, [joinRoom] starts this foreground service while the app is still visible,
-     * and the client stops it when the room goes idle or errors, and in [close].
+     * and a connected livestream starts it too.
+     * The client stops it when neither a room nor a livestream is active, and in [close].
      * A reconnect does not start it again.
      * Leave this unset for a VoIP call, which runs its own phone-call service.
      * [ForegroundService.start] and [ForegroundService.stop] stay available for screen sharing
@@ -65,6 +66,8 @@ class FishjamClient(
     var foregroundServiceConfig: ForegroundServiceConfig? = null
 
     private val foregroundServiceStarted = AtomicBoolean(false)
+    private val livestreamActive = AtomicBoolean(false)
+    private val livestreamEpoch = AtomicInteger(0)
     private val _peerStatus = MutableStateFlow<PeerStatus>(PeerStatus.Idle)
     val peerStatus: StateFlow<PeerStatus> = _peerStatus.asStateFlow()
 
@@ -189,6 +192,28 @@ class FishjamClient(
     }
 
     internal fun peerConnectionFactory() = session.peerConnectionFactory()
+
+    /** A livestream finished negotiating. Starts [foregroundServiceConfig] unless it is already running. */
+    internal suspend fun livestreamConnected() {
+        val epoch = livestreamEpoch.get()
+        livestreamActive.set(true)
+        if (livestreamEpoch.get() != epoch) {
+            livestreamActive.set(false)
+            return
+        }
+        startOwnedForegroundService()
+        if (livestreamEpoch.get() != epoch) {
+            livestreamActive.set(false)
+            stopOwnedForegroundService()
+        }
+    }
+
+    /** A livestream ended. Stops [foregroundServiceConfig] when no room is active either. */
+    internal fun livestreamEnded() {
+        livestreamEpoch.incrementAndGet()
+        if (!livestreamActive.compareAndSet(true, false)) return
+        stopOwnedForegroundService()
+    }
 
     /** WebRTC stats for the connection, or for one track when [trackId] is set. */
     suspend fun getStatistics(trackId: String? = null): List<RtcStats> = session.statistics(trackId)
@@ -619,7 +644,9 @@ class FishjamClient(
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        stopOwnedForegroundService()
+        livestreamActive.set(false)
+        livestreamEpoch.incrementAndGet()
+        stopOwnedForegroundService(force = true)
         audioOutput.stopObserving()
         networkMonitor.stop()
         synchronized(joinLock) {
@@ -642,13 +669,14 @@ class FishjamClient(
         foregroundServiceStarted.set(true)
     }
 
-    private fun stopOwnedForegroundService() {
+    private fun stopOwnedForegroundService(force: Boolean = false) {
         val config = foregroundServiceConfig
         val step =
             foregroundServiceOwnerStep(
                 config,
                 foregroundServiceStarted.get(),
-                status = PeerStatus.Idle
+                status = if (force) PeerStatus.Idle else _peerStatus.value,
+                streamActive = !force && livestreamActive.get()
             )
         if (step != ForegroundServiceOwnerStep.Stop) return
         foregroundServiceStarted.set(false)

@@ -392,10 +392,11 @@ internal fun foregroundServiceOwnerStep(
     config: ForegroundServiceConfig?,
     startedByClient: Boolean,
     joining: Boolean = false,
-    status: PeerStatus? = null
+    status: PeerStatus? = null,
+    streamActive: Boolean = false
 ): ForegroundServiceOwnerStep {
     if (config == null) return ForegroundServiceOwnerStep.None
-    if (joining) {
+    if (joining || streamActive) {
         return if (startedByClient) ForegroundServiceOwnerStep.None else ForegroundServiceOwnerStep.Start
     }
     val ended = status == PeerStatus.Idle || status is PeerStatus.Error

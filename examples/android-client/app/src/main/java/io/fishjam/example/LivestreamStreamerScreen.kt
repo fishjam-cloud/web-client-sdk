@@ -56,7 +56,8 @@ import org.webrtc.VideoTrack
 private val streamerPlainText =
     KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false)
 
-// Screen capture needs the foreground service running before it starts.
+// The client starts this while a livestream is connected, the same way a room does on join.
+// Screen capture starts it first when it is not running yet: media projection needs that before capture.
 private val streamerServiceConfig =
     ForegroundServiceConfig(
         enableCamera = true,
@@ -69,7 +70,12 @@ private val streamerServiceConfig =
 @Composable
 fun LivestreamStreamerScreen() {
     val context = LocalContext.current
-    val client = remember { FishjamClient(context, BuildConfig.FISHJAM_ID) }
+    val client =
+        remember {
+            FishjamClient(context, BuildConfig.FISHJAM_ID).apply {
+                foregroundServiceConfig = streamerServiceConfig
+            }
+        }
     val streamer = remember(client) { LivestreamStreamer(client) }
     DisposableEffect(client) {
         onDispose {

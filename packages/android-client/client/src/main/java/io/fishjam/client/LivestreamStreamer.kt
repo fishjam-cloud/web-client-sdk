@@ -87,6 +87,9 @@ class LivestreamStreamer(
             val target = openSession(token)
             try {
                 negotiate(target, url ?: whipUrl, video, audio)
+                target.established = true
+                client.livestreamConnected()
+                if (target.stopped.get()) client.livestreamEnded()
             } catch (error: TimeoutCancellationException) {
                 fail(target, LivestreamException(LivestreamError.UnknownError, cause = error))
             } catch (error: CancellationException) {
@@ -238,6 +241,7 @@ class LivestreamStreamer(
             }
         }
         target.gathered.complete(Unit)
+        val endStream = target.established
         val resource = target.resources.markStoppedAndTake()
         // Close before returning so the caller can dispose the tracks. Dispose now only when
         // negotiate() is not using the connection; otherwise it disposes as it exits.
@@ -254,6 +258,7 @@ class LivestreamStreamer(
             target.negotiationDone.countDown()
         }
         deleteInBackground(resource, target.token)
+        if (endStream) client.livestreamEnded()
     }
 
     private fun releaseNegotiation(target: Session) {
@@ -282,6 +287,9 @@ class LivestreamStreamer(
         val stopped = AtomicBoolean(false)
         val resources = LivestreamPublishResources()
         val negotiationDone = CountDownLatch(1)
+
+        @Volatile
+        var established = false
         var negotiating = false
         var disposed = false
         var connectionClosed = false

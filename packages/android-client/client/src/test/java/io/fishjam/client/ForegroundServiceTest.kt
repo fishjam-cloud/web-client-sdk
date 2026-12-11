@@ -150,4 +150,49 @@ class ForegroundServiceTest {
             foregroundServiceOwnerStep(config, startedByClient = false, status = PeerStatus.Idle)
         )
     }
+
+    @Test
+    fun theClientStartsTheServiceWhenALivestreamConnects() {
+        val config = ForegroundServiceConfig(enableMicrophone = true)
+        assertEquals(
+            ForegroundServiceOwnerStep.Start,
+            foregroundServiceOwnerStep(config, startedByClient = false, streamActive = true)
+        )
+        assertEquals(
+            ForegroundServiceOwnerStep.None,
+            foregroundServiceOwnerStep(config, startedByClient = true, streamActive = true)
+        )
+    }
+
+    @Test
+    fun theClientStopsOnlyWhenNeitherARoomNorAStreamIsActive() {
+        val config = ForegroundServiceConfig(enableMicrophone = true)
+        assertEquals(
+            ForegroundServiceOwnerStep.None,
+            foregroundServiceOwnerStep(
+                config,
+                startedByClient = true,
+                status = PeerStatus.Idle,
+                streamActive = true
+            )
+        )
+        assertEquals(
+            ForegroundServiceOwnerStep.None,
+            foregroundServiceOwnerStep(
+                config,
+                startedByClient = true,
+                status = PeerStatus.Connected,
+                streamActive = false
+            )
+        )
+        assertEquals(
+            ForegroundServiceOwnerStep.Stop,
+            foregroundServiceOwnerStep(
+                config,
+                startedByClient = true,
+                status = PeerStatus.Idle,
+                streamActive = false
+            )
+        )
+    }
 }
