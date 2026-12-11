@@ -13,7 +13,7 @@ private class FakeTrack(val name: String)
 class CameraTrackMiddlewareTest {
     private val events = mutableListOf<String>()
     private val raw = FakeTrack("raw")
-    private val publish: (FakeTrack) -> Unit = { track -> events += "publish:${track.name}" }
+    private val publish: suspend (FakeTrack) -> Unit = { track -> events += "publish:${track.name}" }
 
     private fun middleware(name: String): suspend (FakeTrack) -> MiddlewareOutput<FakeTrack> = {
         MiddlewareOutput(FakeTrack(name)) { events += "clear:$name" }

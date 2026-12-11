@@ -18,11 +18,11 @@ internal class CameraTrackMiddleware<T : Any> {
 
     /**
      * Applies [next] to [raw], the open camera track, and gives [publish] the track to send.
-     * [publish] runs before the old output is cleared, so the room keeps sending a track.
+     * [publish] finishes before the old output is cleared, so the room keeps sending a track.
      * With no [raw], the camera is off: only the old output is cleared.
      * Throws when [next] throws. The old output keeps running then.
      */
-    suspend fun update(next: (suspend (T) -> MiddlewareOutput<T>)?, raw: T?, publish: (T) -> Unit) {
+    suspend fun update(next: (suspend (T) -> MiddlewareOutput<T>)?, raw: T?, publish: suspend (T) -> Unit) {
         val request = Any()
         latest = request
         if (raw == null) {

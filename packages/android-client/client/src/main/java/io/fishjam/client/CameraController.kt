@@ -100,7 +100,9 @@ internal class CameraController(private val host: DeviceHost) {
         val epochValue = epoch.incrementAndGet()
         val generation = host.captureGeneration()
         host.muteLocalSource(CAMERA_SOURCE_ID)
-        // Clean up the middleware output before the camera is disposed, so nothing still reads from it.
+        // The mute event is queued before muteLocalSource returns. Clear the middleware after the sender
+        // has dropped the track, then stop the camera, so onClear does not stop a track still being sent.
+        host.awaitCoreEvents()
         trackMiddleware.release()
         host.session.stopCamera(generation)
         if (epoch.get() != epochValue) return
@@ -204,14 +206,16 @@ internal class CameraController(private val host: DeviceHost) {
         return track
     }
 
-    /** Shows [track] as the local preview and publishes it as the camera. */
-    private fun showAndPublish(track: VideoTrack, generation: Int) {
+    /** Shows [track] as the local preview and publishes it. Returns after that publish has been handled. */
+    private suspend fun showAndPublish(track: VideoTrack, generation: Int) {
         host.setLocalCamera(track)
         try {
             host.setLocalSource(CAMERA_SOURCE_ID, track, CoreTrackKind.VIDEO, CoreTrackType.CAMERA, generation)
         } catch (_: TrackTypeError) {
             // Audio-only room: the camera stays on, unpublished.
+            return
         }
+        host.awaitCoreEvents()
     }
 
     private fun TrackMiddleware.asOutput(): suspend (VideoTrack) -> MiddlewareOutput<VideoTrack> = { raw ->

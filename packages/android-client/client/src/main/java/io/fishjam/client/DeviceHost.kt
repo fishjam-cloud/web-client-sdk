@@ -35,6 +35,13 @@ internal interface DeviceHost {
     /** Mutes [sourceId]: the track stays in the room, paused. The device keeps running; the caller stops it. */
     fun muteLocalSource(sourceId: String)
 
+    /**
+     * Returns after the core events already queued have been handled.
+     * [setLocalSource] and [muteLocalSource] queue those events before they return, so the sender
+     * has the new track, or the mute has been applied, when this returns.
+     */
+    suspend fun awaitCoreEvents()
+
     /** Removes [sourceId] from the room. The device keeps running; the caller stops it. */
     fun removeLocalSource(sourceId: String)
 
