@@ -73,7 +73,7 @@ internal class MediaSession(
     // `transceivers` is read, so the sender is looked up again by this id whenever it is needed.
     private val senderIdByTrackId = ConcurrentHashMap<String, String>()
     private val receiverByTrackId = ConcurrentHashMap<String, RtpReceiver>()
-    private val fishjamIdByWebrtcId = ConcurrentHashMap<String, String>()
+    private val localTrackIds = LocalTrackIds()
     private val midToTrackId = ConcurrentHashMap<String, String>()
 
     private var factory: PeerConnectionFactory? = null
@@ -182,12 +182,15 @@ internal class MediaSession(
         if (trackId == null) return StatsTarget.Connection
         senderFor(connection, trackId)?.let { return StatsTarget.Sender(it) }
         receiverByTrackId[trackId]?.let { return StatsTarget.Receiver(it) }
-        val track = media[trackId] ?: return null
-        val webrtcId = track.id()
-        connection.transceivers.firstOrNull { it.receiver.track()?.id() == webrtcId }?.let { transceiver ->
+        val webrtcId = localTrackIds.webrtcId(trackId) ?: media[trackId]?.id() ?: return null
+        connection.transceivers.firstOrNull { transceiver ->
+            runCatching { transceiver.receiver.track()?.id() }.getOrNull() == webrtcId
+        }?.let { transceiver ->
             return StatsTarget.Receiver(transceiver.receiver)
         }
-        connection.transceivers.firstOrNull { it.sender.track()?.id() == webrtcId }?.let { transceiver ->
+        connection.transceivers.firstOrNull { transceiver ->
+            runCatching { transceiver.sender.track()?.id() }.getOrNull() == webrtcId
+        }?.let { transceiver ->
             return StatsTarget.Sender(transceiver.sender)
         }
         // The track is on screen, but a fresh transceiver list did not carry it.
@@ -333,7 +336,7 @@ internal class MediaSession(
             if (!custom && generation != appliedGeneration) return@onPeerThread
             if (!custom && track !== localVideo && track !== localAudio && track !== localScreen) return@onPeerThread
             media[trackId] = track
-            fishjamIdByWebrtcId[track.id()] = trackId
+            localTrackIds.remember(trackId, track.id())
             onMediaChanged()
         }
     }
@@ -344,9 +347,9 @@ internal class MediaSession(
      */
     suspend fun replaceMedia(trackId: String, track: MediaStreamTrack) {
         onPeerThread {
-            media[trackId]?.let { previous -> fishjamIdByWebrtcId.remove(previous.id()) }
+            localTrackIds.forget(trackId)
             media[trackId] = track
-            fishjamIdByWebrtcId[track.id()] = trackId
+            localTrackIds.remember(trackId, track.id())
             connection?.let { pc -> senderFor(pc, trackId)?.setTrack(track, false) }
             onMediaChanged()
         }
@@ -355,7 +358,8 @@ internal class MediaSession(
     /** Takes the media off the sender of [trackId]. The track stays in the room, muted. */
     suspend fun muteMedia(trackId: String) {
         onPeerThread {
-            media.remove(trackId)?.let { previous -> fishjamIdByWebrtcId.remove(previous.id()) }
+            media.remove(trackId)
+            localTrackIds.forget(trackId)
             connection?.let { pc -> senderFor(pc, trackId)?.setTrack(null, false) }
             onMediaChanged()
         }
@@ -599,15 +603,34 @@ internal class MediaSession(
 
     private fun stopSender(track: MediaStreamTrack) {
         val pc = connection ?: return
-        val trackId = track.id()
-        pc.transceivers.filter { it.sender.track()?.id() == trackId }.forEach { transceiver ->
+        val webrtcId = webrtcIdFor(track)
+        pc.transceivers.filter { senderHolds(it.sender, track, webrtcId) }.forEach { transceiver ->
             runCatching { pc.removeTrack(transceiver.sender) }
         }
     }
 
     private fun forgetLocalTrack(track: MediaStreamTrack) {
-        media.entries.filter { it.value === track }.map { it.key }.forEach { id -> media.remove(id) }
-        fishjamIdByWebrtcId.remove(track.id())
+        media.entries.filter { it.value === track }.map { it.key }.forEach { id ->
+            media.remove(id)
+            localTrackIds.forget(id)
+        }
+    }
+
+    /** WebRTC id stored for [track], or null when this track was never registered. */
+    private fun webrtcIdFor(track: MediaStreamTrack): String? {
+        val trackId = media.entries.firstOrNull { it.value === track }?.key ?: return null
+        return localTrackIds.webrtcId(trackId)
+    }
+
+    /**
+     * True when [sender] still has [track]. Identity is checked first: [MediaStreamTrack.id] throws
+     * once the track is disposed, so a disposed track is matched without reading its id.
+     */
+    private fun senderHolds(sender: RtpSender, track: MediaStreamTrack?, webrtcId: String?): Boolean {
+        val senderTrack = sender.track() ?: return false
+        if (track != null && senderTrack === track) return true
+        val id = webrtcId ?: return false
+        return runCatching { senderTrack.id() }.getOrNull() == id
     }
 
     private fun openPeerConnection(servers: List<CoreIceServer>) {
@@ -652,12 +675,13 @@ internal class MediaSession(
             return
         }
         val encodings = sendEncodings.map(::rtpEncoding)
+        val webrtcId = localTrackIds.webrtcId(trackId) ?: track.id()
         val transceiver =
             pc.addTransceiver(
                 track,
                 RtpTransceiver.RtpTransceiverInit(
                     RtpTransceiver.RtpTransceiverDirection.SEND_ONLY,
-                    listOf(track.id()),
+                    listOf(webrtcId),
                     encodings
                 )
             )
@@ -672,8 +696,11 @@ internal class MediaSession(
     private fun updateSendEncodings(trackId: String, sendEncodings: List<CoreSendEncoding>) {
         val pc = connection ?: return
         val track = media[trackId] ?: return
+        val webrtcId = localTrackIds.webrtcId(trackId) ?: track.id()
         val sender =
-            pc.transceivers.firstOrNull { it.sender.track()?.id() == track.id() }?.sender ?: return
+            senderFor(pc, trackId)
+                ?: pc.transceivers.firstOrNull { senderHolds(it.sender, track, webrtcId) }?.sender
+                ?: return
         val params = sender.parameters
         val current = params.encodings
         if (current.isEmpty()) {
@@ -707,11 +734,14 @@ internal class MediaSession(
     private fun removeSend(trackId: String) {
         val pc = connection ?: return
         val track = media.remove(trackId)
-        track?.let { fishjamIdByWebrtcId.remove(it.id()) }
+        val webrtcId = localTrackIds.forget(trackId)
         // The media can already be gone, for example when the app stopped a custom track first.
         // The sender must still leave the connection, or the next offer keeps sending the track.
-        val sender = senderFor(pc, trackId)
-            ?: track?.let { found -> pc.transceivers.firstOrNull { it.sender.track()?.id() == found.id() }?.sender }
+        val sender =
+            senderFor(pc, trackId)
+                ?: webrtcId?.let { id ->
+                    pc.transceivers.firstOrNull { senderHolds(it.sender, track, id) }?.sender
+                }
         senderIdByTrackId.remove(trackId)
         sender?.let { pc.removeTrack(it) }
         onMediaChanged()
@@ -753,8 +783,12 @@ internal class MediaSession(
                         val mids = HashMap<String, String>()
                         pc.transceivers.forEach { transceiver ->
                             val mid = transceiver.mid ?: return@forEach
-                            val webrtcId = transceiver.sender.track()?.id() ?: return@forEach
-                            val trackId = fishjamIdByWebrtcId[webrtcId] ?: return@forEach
+                            val senderTrack = transceiver.sender.track() ?: return@forEach
+                            val webrtcId = runCatching { senderTrack.id() }.getOrNull()
+                            val trackId =
+                                webrtcId?.let { localTrackIds.fishjamId(it) }
+                                    ?: media.entries.firstOrNull { it.value === senderTrack }?.key
+                                    ?: return@forEach
                             mids[mid] = trackId
                         }
                         core()?.setLocalDescriptionResult(mids)
@@ -819,7 +853,7 @@ internal class MediaSession(
         connection = null
         // Local tracks stay. A reconnect closes this connection and opens
         // another, and the new one still sends those tracks.
-        val localIds = fishjamIdByWebrtcId.values.toSet()
+        val localIds = localTrackIds.fishjamIds()
         media.keys.toList().forEach { trackId ->
             if (trackId !in localIds) media.remove(trackId)
         }
@@ -840,7 +874,7 @@ internal class MediaSession(
      * track saved from the first onTrack for that mid still carries the new camera.
      */
     private fun attachRemoteReceivers(pc: PeerConnection) {
-        val localIds = fishjamIdByWebrtcId.values.toSet()
+        val localIds = localTrackIds.fishjamIds()
         pc.transceivers.forEach { transceiver ->
             val direction = transceiver.direction
             if (
