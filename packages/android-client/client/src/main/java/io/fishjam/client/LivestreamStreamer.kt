@@ -63,7 +63,10 @@ class LivestreamStreamer(
 
     private val _error = MutableStateFlow<LivestreamError?>(null)
 
-    /** The error of the last [connect], or `null`. Cleared when the next [connect] starts. */
+    /**
+     * The error of the last [connect], or [LivestreamError.ConnectionLost] when a drop ended the stream.
+     * `null` after a connect that succeeded. Cleared when the next [connect] starts.
+     */
     val error: StateFlow<LivestreamError?> = _error.asStateFlow()
 
     /**
@@ -232,8 +235,8 @@ class LivestreamStreamer(
         stop(target)
     }
 
-    private fun stop(target: Session) {
-        if (!target.stopped.compareAndSet(false, true)) return
+    private fun stop(target: Session): Boolean {
+        if (!target.stopped.compareAndSet(false, true)) return false
         synchronized(lock) {
             if (session === target) {
                 session = null
@@ -259,6 +262,7 @@ class LivestreamStreamer(
         }
         deleteInBackground(resource, target.token)
         if (endStream) client.livestreamEnded()
+        return true
     }
 
     private fun releaseNegotiation(target: Session) {
@@ -336,7 +340,7 @@ class LivestreamStreamer(
                     val dropped = wasConnected && !connected
                     wasConnected = connected
                     if (dropped) {
-                        stop(this@Session)
+                        if (stop(this@Session)) _error.value = LivestreamError.ConnectionLost
                         return
                     }
                     synchronized(lock) { if (session === this@Session) _isConnected.value = connected }

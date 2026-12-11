@@ -44,6 +44,9 @@ enum class LivestreamError {
     /** A streamer is already publishing to this room (HTTP 409). */
     StreamerAlreadyConnected,
 
+    /** The peer connection dropped after it was established. The SDK disconnected. */
+    ConnectionLost,
+
     /** Any other failure, including network errors and timeouts. */
     UnknownError
 }
@@ -147,7 +150,10 @@ class LivestreamViewer(
 
     private val _error = MutableStateFlow<LivestreamError?>(null)
 
-    /** The error of the last [connect], or `null`. Cleared when the next [connect] starts. */
+    /**
+     * The error of the last [connect], or [LivestreamError.ConnectionLost] when a drop ended playback.
+     * `null` after a connect that succeeded. Cleared when the next [connect] starts.
+     */
     val error: StateFlow<LivestreamError?> = _error.asStateFlow()
 
     /**
@@ -277,8 +283,8 @@ class LivestreamViewer(
         stop(target)
     }
 
-    private fun stop(target: Session) {
-        if (!target.stopped.compareAndSet(false, true)) return
+    private fun stop(target: Session): Boolean {
+        if (!target.stopped.compareAndSet(false, true)) return false
         synchronized(lock) {
             if (session === target) {
                 session = null
@@ -298,6 +304,7 @@ class LivestreamViewer(
                 target.connection?.dispose()
             }
         synchronized(lock) { lastStop = job }
+        return true
     }
 
     private inner class Session(val token: String?) {
@@ -355,7 +362,7 @@ class LivestreamViewer(
                     val dropped = wasConnected && !connected
                     wasConnected = connected
                     if (dropped) {
-                        stop(this@Session)
+                        if (stop(this@Session)) _error.value = LivestreamError.ConnectionLost
                         return
                     }
                     synchronized(lock) { if (session === this@Session) _isConnected.value = connected }

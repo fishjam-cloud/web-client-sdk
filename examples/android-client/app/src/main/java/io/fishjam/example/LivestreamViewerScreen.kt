@@ -189,5 +189,6 @@ private fun describe(error: LivestreamError): String = when (error) {
     LivestreamError.Unauthorized -> "Unauthorized: the viewer token was rejected"
     LivestreamError.StreamNotFound -> "Stream not found"
     LivestreamError.StreamerAlreadyConnected -> "A streamer is already connected to this room"
+    LivestreamError.ConnectionLost -> "The connection dropped"
     LivestreamError.UnknownError -> "Could not play the livestream"
 }
