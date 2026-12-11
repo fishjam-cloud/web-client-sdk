@@ -19,7 +19,8 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
     let fishjamId: String
     /// Idle, connecting, connected, or the error that stopped the join.
     @Published public private(set) var peerStatus = PeerStatus.idle
-    /// The local peer and the remote peers. `empty` before join and after `leaveRoom()`.
+    /// Local peer and remote peers.
+    /// Before join and after `leaveRoom()`, only the camera preview while the camera is on.
     @Published public private(set) var roomState = RoomState.empty
     /// Peer id to speaking. Remote peers follow the server. The local peer follows the microphone level.
     @Published public private(set) var voiceActivity: [String: Bool] = [:]
@@ -476,7 +477,7 @@ extension FishjamClient {
         try await camera.start()
     }
 
-    /// Stops the camera and unpublishes it.
+    /// Stops the camera. Its published track stays in the room, paused, until the next `startCamera()`.
     public func stopCamera() async throws {
         try await camera.stop()
     }
@@ -491,7 +492,7 @@ extension FishjamClient {
         try await microphone.start()
     }
 
-    /// Stops the microphone and unpublishes it.
+    /// Stops the microphone. Its published track stays in the room, paused, until the next `startMicrophone()`.
     public func stopMicrophone() async throws {
         try await microphone.stop()
     }
