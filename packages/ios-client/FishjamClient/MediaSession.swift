@@ -259,7 +259,7 @@ final class MediaSession: NSObject, RTCPeerConnectionDelegate {
             _ = done.wait(timeout: .now() + 2)
         }
         if let track = localVideo {
-            stopSender(track)
+            detachSender(track)
             track.isEnabled = false
             removeLocalTrack(track)
         }
@@ -274,11 +274,19 @@ final class MediaSession: NSObject, RTCPeerConnectionDelegate {
 
     private func releaseMicrophoneTrackOnQueue() {
         if let track = localAudio {
-            stopSender(track)
+            detachSender(track)
             track.isEnabled = false
             removeLocalTrack(track)
         }
         localAudio = nil
+    }
+
+    /// Takes `track` off its sender and leaves the transceiver sendonly.
+    func detachSender(_ track: RTCMediaStreamTrack) {
+        guard let connection else { return }
+        for transceiver in connection.transceivers where transceiver.sender.track?.trackId == track.trackId {
+            transceiver.sender.track = nil
+        }
     }
 
     func stopSender(_ track: RTCMediaStreamTrack) {
