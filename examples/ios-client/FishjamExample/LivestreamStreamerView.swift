@@ -33,7 +33,6 @@ struct LivestreamStreamerView: View {
     @State private var screen: VideoTrack?
     @State private var audio: AudioTrack?
     @State private var screenMode = false
-    @State private var token: String?
     @State private var connectTask: Task<Void, Never>?
 
     private var client: FishjamClient { model.client }
@@ -154,7 +153,6 @@ struct LivestreamStreamerView: View {
                 let streamToken = try await SandboxApi(sandboxApiUrl: FishjamConfig.sdkApiUrl)
                     .getSandboxLivestream(roomName: roomName.trimmingCharacters(in: .whitespacesAndNewlines))
                     .streamerToken
-                token = streamToken
                 try await streamer.connect(video: preview, audio: audio, token: streamToken)
             } catch is CancellationError {
                 return
@@ -180,7 +178,7 @@ struct LivestreamStreamerView: View {
         }
     }
 
-    /// Switches to the camera. Replaces the live stream's video when streaming.
+    /// Switches to the camera. Swaps the video on the live stream, so viewers stay connected.
     private func useCamera() {
         guard screenMode else { return }
         connectTask?.cancel()
@@ -190,12 +188,12 @@ struct LivestreamStreamerView: View {
             screenMode = false
             try? await client.stopScreenShare()
             screen = nil
-            await reconnect(camera)
+            switchVideo(camera)
             connecting = false
         }
     }
 
-    /// Switches to the screen. Replaces the live stream's video when streaming.
+    /// Switches to the screen. Swaps the video on the live stream, so viewers stay connected.
     private func useScreen() {
         guard !screenMode else { return }
         connectTask?.cancel()
@@ -206,7 +204,7 @@ struct LivestreamStreamerView: View {
                 let track = try await client.startScreenShare()
                 screen = track
                 screenMode = true
-                await reconnect(track)
+                switchVideo(track)
             } catch is CancellationError {
                 return
             } catch let error as LivestreamError {
@@ -218,14 +216,14 @@ struct LivestreamStreamerView: View {
         }
     }
 
-    private func reconnect(_ track: VideoTrack?) async {
-        guard let token, streamer.isConnected else { return }
+    private func switchVideo(_ track: VideoTrack?) {
+        guard streamer.isConnected else { return }
         if track == nil && audio == nil {
             streamer.disconnect()
             return
         }
         do {
-            try await streamer.connect(video: track, audio: audio, token: token)
+            try streamer.replaceVideoTrack(track)
         } catch let error as LivestreamError {
             notice = describe(error)
         } catch {

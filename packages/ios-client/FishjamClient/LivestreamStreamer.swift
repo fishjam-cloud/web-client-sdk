@@ -5,10 +5,10 @@ import WebRTC
 /// Publishes a WHIP livestream from tracks created by `client`, independent of any room connection.
 ///
 /// Start the camera or microphone on `client`, then call `connect` with those tracks and a streamer token.
-/// At least one of `video` or `audio` is required. Calling `connect` again replaces the stream that is already
-/// running. If the connection drops after it was established, the streamer disconnects. `disconnect()` does not
-/// stop the camera or microphone: `client` owns those tracks. Releasing the streamer also ends the stream;
-/// call `disconnect()` to stop earlier.
+/// At least one of `video` or `audio` is required. Calling `connect` again starts a new stream and viewers
+/// disconnect. Use `replaceVideoTrack` to switch the video of the live stream. If the connection drops after it
+/// was established, the streamer disconnects. `disconnect()` does not stop the camera or microphone: `client`
+/// owns those tracks. Releasing the streamer also ends the stream; call `disconnect()` to stop earlier.
 @MainActor
 public final class LivestreamStreamer: ObservableObject {
     /// `true` while the peer connection is connected.
@@ -72,6 +72,16 @@ public final class LivestreamStreamer: ObservableObject {
         stopCurrent()
     }
 
+    /// Switches the video of the live stream. Viewers stay connected. `nil` pauses the video.
+    /// Does nothing when the streamer is not connected.
+    ///
+    /// Throws when this stream started without video. WHIP cannot add a track without a new negotiation.
+    public func replaceVideoTrack(_ track: VideoTrack?) throws {
+        guard let target = session, isConnected else { return }
+        guard let sender = target.videoSender else { throw LivestreamVideoReplacementError() }
+        sender.track = track
+    }
+
     deinit {
         let current = session
         guard let current, current.markStopped() else { return }
@@ -129,7 +139,9 @@ public final class LivestreamStreamer: ObservableObject {
         guard let connection = target.connection else { throw LivestreamError.unknownError }
         let sendOnly = RTCRtpTransceiverInit()
         sendOnly.direction = .sendOnly
-        if let video { connection.addTransceiver(with: video, init: sendOnly) }
+        if let video, let transceiver = connection.addTransceiver(with: video, init: sendOnly) {
+            target.videoSender = transceiver.sender
+        }
         if let audio { connection.addTransceiver(with: audio, init: sendOnly) }
 
         let constraints = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
@@ -190,6 +202,7 @@ private final class Session: NSObject, RTCPeerConnectionDelegate, @unchecked Sen
     let token: String
     let gathered = Signal()
     var connection: RTCPeerConnection?
+    var videoSender: RTCRtpSender?
     var resource: URL?
     var onConnectionChange: ((Session, Bool, Bool) -> Void)?
 
@@ -249,4 +262,13 @@ private final class Session: NSObject, RTCPeerConnectionDelegate, @unchecked Sen
         _ peerConnection: RTCPeerConnection,
         didStartReceivingOn transceiver: RTCRtpTransceiver
     ) {}
+}
+
+/// The live stream has no video sender. WHIP cannot add one without a new negotiation.
+public struct LivestreamVideoReplacementError: Error, LocalizedError {
+    public init() {}
+
+    public var errorDescription: String? {
+        "This livestream started without video. WHIP cannot add a track without a new negotiation."
+    }
 }
