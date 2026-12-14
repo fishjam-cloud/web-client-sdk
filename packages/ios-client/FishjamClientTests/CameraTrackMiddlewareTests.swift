@@ -10,21 +10,33 @@ private final class FakeTrack {
 }
 
 /// Opens once, so a middleware can be held until the test decides it finished.
-private final class Gate {
+/// The flag and the continuation are updated together. Opening before `wait`
+/// still resumes, so the test cannot lose the continuation and hang.
+private final class Gate: @unchecked Sendable {
     private var isOpen = false
     private var continuation: CheckedContinuation<Void, Never>?
+    private let lock = NSLock()
 
     func wait() async {
-        if isOpen { return }
         await withCheckedContinuation { continuation in
-            self.continuation = continuation
+            lock.lock()
+            if isOpen {
+                lock.unlock()
+                continuation.resume()
+            } else {
+                self.continuation = continuation
+                lock.unlock()
+            }
         }
     }
 
     func open() {
+        lock.lock()
         isOpen = true
-        continuation?.resume()
+        let pending = continuation
         continuation = nil
+        lock.unlock()
+        pending?.resume()
     }
 }
 
@@ -75,13 +87,15 @@ final class CameraTrackMiddlewareTests: XCTestCase {
 
     func testASlowMiddlewareReplacedWhileRunningIsClearedWhenItFinishes() async throws {
         let sut = CameraTrackMiddleware<FakeTrack>()
+        let started = Gate()
         let gate = Gate()
         let slow: (FakeTrack) async throws -> MiddlewareOutput<FakeTrack> = { _ in
+            started.open()
             await gate.wait()
             return MiddlewareOutput(track: FakeTrack("slow"), onClear: { self.events.append("clear:slow") })
         }
         let slowUpdate = Task { try await sut.update(slow, raw: raw, publish: record) }
-        await Task.yield()
+        await started.wait()
         try await sut.update(middleware("fast"), raw: raw, publish: record)
         gate.open()
         try await slowUpdate.value
@@ -90,13 +104,15 @@ final class CameraTrackMiddlewareTests: XCTestCase {
 
     func testASlowMiddlewareReleasedWhileRunningIsClearedWhenItFinishes() async throws {
         let sut = CameraTrackMiddleware<FakeTrack>()
+        let started = Gate()
         let gate = Gate()
         let slow: (FakeTrack) async throws -> MiddlewareOutput<FakeTrack> = { _ in
+            started.open()
             await gate.wait()
             return MiddlewareOutput(track: FakeTrack("slow"), onClear: { self.events.append("clear:slow") })
         }
         let slowUpdate = Task { try await sut.update(slow, raw: raw, publish: record) }
-        await Task.yield()
+        await started.wait()
         sut.release()
         gate.open()
         try await slowUpdate.value
