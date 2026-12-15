@@ -18,9 +18,9 @@ final class PlaybackAudioSession {
 
     func add(_ user: PlaybackAudioUser) {
         queue.sync {
-            let first = users.isEmpty
+            let needsStart = users.isEmpty || !RTCAudioSession.sharedInstance().isAudioEnabled
             users.insert(user)
-            guard first else { return }
+            guard needsStart else { return }
             activate()
         }
     }

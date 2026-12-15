@@ -58,6 +58,8 @@ final class MediaSession: NSObject, RTCPeerConnectionDelegate {
     private let generationLock = NSLock()
     private var acceptedGeneration = 0
     var audioActive = false
+    /// Latest microphone request. Written only on `queue`.
+    var audioWanted = false
     var stopped = false
 
     init(

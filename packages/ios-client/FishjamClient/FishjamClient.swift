@@ -168,6 +168,11 @@ public final class FishjamClient: ObservableObject, @unchecked Sendable {
         }
         audioOutput.startObserving()
         observeCameraAccess()
+        // A refused CallKit start never reaches didActivate. Ask again so the playback
+        // session can start the microphone, now that the call id is cleared.
+        CallKit.shared.onStartFailed = { [weak self] in
+            self?.session.reapplyAudio()
+        }
     }
 
     deinit {
