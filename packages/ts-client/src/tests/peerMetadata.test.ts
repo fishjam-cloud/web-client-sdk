@@ -41,7 +41,16 @@ class FakeWebSocket extends EventTarget {
     }
     return undefined;
   }
+
+  sentMetadataUpdates(): unknown[] {
+    return this.sent
+      .map((data) => PeerMessage.decode(data).peerMediaEvent?.updateEndpointMetadata)
+      .filter((update) => update !== undefined)
+      .map((update) => JSON.parse(update.metadataJson));
+  }
 }
+
+const SERVER_METADATA = { username: 'set-by-backend' };
 
 function authenticateAndJoin(socket: FakeWebSocket, peerMetadata: unknown) {
   socket.open();
@@ -54,7 +63,7 @@ function authenticateAndJoin(socket: FakeWebSocket, peerMetadata: unknown) {
           endpointIdToEndpoint: {
             'local-peer': {
               endpointType: 'webrtc',
-              metadataJson: JSON.stringify({ peer: peerMetadata, server: {} }),
+              metadataJson: JSON.stringify({ peer: peerMetadata, server: SERVER_METADATA }),
               trackIdToTrack: {},
             },
           },
@@ -84,20 +93,23 @@ function rejoinMetadata() {
   return socket.connectMetadata();
 }
 
+beforeEach(() => {
+  vi.useFakeTimers();
+  FakeWebSocket.instances = [];
+  vi.stubGlobal('WebSocket', FakeWebSocket);
+  vi.stubGlobal('MediaStream', class {});
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
 describe('peer metadata after reconnect', () => {
   let client: FishjamClient<Name>;
 
   beforeEach(() => {
-    vi.useFakeTimers();
-    FakeWebSocket.instances = [];
-    vi.stubGlobal('WebSocket', FakeWebSocket);
-    vi.stubGlobal('MediaStream', class {});
     client = new FishjamClient<Name>({ reconnect: { maxAttempts: 3, initialDelay: 10, delay: 0 } });
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.useRealTimers();
   });
 
   test('rejoins with the metadata from the latest updatePeerMetadata call', async () => {
@@ -128,5 +140,35 @@ describe('peer metadata after reconnect', () => {
     await dropConnection();
 
     expect(rejoinMetadata()).toEqual({ name: 'Celina' });
+  });
+});
+
+describe('local peer metadata after updatePeerMetadata', () => {
+  let client: FishjamClient<Name>;
+
+  beforeEach(() => {
+    client = new FishjamClient<Name>();
+    joinAs(client, 'Ania');
+  });
+
+  test('keeps the peer and server shape of the local peer metadata', () => {
+    client.updatePeerMetadata({ name: 'Basia' });
+
+    expect(client.getLocalPeer()?.metadata).toEqual({ peer: { name: 'Basia' }, server: SERVER_METADATA });
+  });
+
+  test('sends only the peer metadata to the server', () => {
+    client.updatePeerMetadata({ name: 'Basia' });
+
+    expect(FakeWebSocket.instances[0]!.sentMetadataUpdates()).toEqual([{ name: 'Basia' }]);
+  });
+
+  test('emits localPeerMetadataChanged with the peer metadata', () => {
+    const onChange = vi.fn();
+    client.on('localPeerMetadataChanged', onChange);
+
+    client.updatePeerMetadata({ name: 'Basia' });
+
+    expect(onChange).toHaveBeenCalledWith({ metadata: { name: 'Basia' } });
   });
 });

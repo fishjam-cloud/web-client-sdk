@@ -230,16 +230,16 @@ export class Local {
   };
 
   public updateEndpointMetadata = (metadata: unknown) => {
-    this.localEndpoint.metadata = metadata;
+    // Keep the { peer, server } shape the server uses; only the peer part is sent.
+    const { server } = (this.localEndpoint.metadata ?? {}) as { server?: unknown };
+    this.localEndpoint.metadata = { peer: metadata, server };
 
     const updateEndpointMetadata = MediaEvent_UpdateEndpointMetadata.create({
-      metadataJson: JSON.stringify(this.localEndpoint.metadata),
+      metadataJson: JSON.stringify(metadata),
     });
 
     this.sendMediaEvent({ updateEndpointMetadata });
-    this.emit('localEndpointMetadataChanged', {
-      metadata: this.localEndpoint.metadata,
-    });
+    this.emit('localEndpointMetadataChanged', { metadata });
   };
 
   public updateLocalTrackMetadata = (trackId: TrackId, metadata: unknown) => {
