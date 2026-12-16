@@ -230,7 +230,6 @@ export class Local {
   };
 
   public updateEndpointMetadata = (metadata: unknown) => {
-    // Keep the { peer, server } shape the server uses; only the peer part is sent.
     const { server } = (this.localEndpoint.metadata ?? {}) as { server?: unknown };
     this.localEndpoint.metadata = { peer: metadata, server };
 
