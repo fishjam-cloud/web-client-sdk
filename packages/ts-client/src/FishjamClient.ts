@@ -803,6 +803,7 @@ export class FishjamClient<PeerMetadata = GenericMetadata, ServerMetadata = Gene
     if (!this.webrtc) throw this.handleWebRTCNotInitialized();
 
     this.webrtc.updateEndpointMetadata(peerMetadata);
+    this.reconnectManager.updatePeerMetadata(peerMetadata);
   };
 
   /**
