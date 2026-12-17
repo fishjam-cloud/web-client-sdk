@@ -82,6 +82,7 @@ class FishjamClient(
 
     val isCameraOn: StateFlow<Boolean> get() = camera.isOn
     val currentCamera: StateFlow<CameraDevice?> get() = camera.currentCamera
+    val currentCameraMiddleware: StateFlow<TrackMiddleware?> get() = camera.middleware
     val isMicrophoneOn: StateFlow<Boolean> get() = microphone.isOn
     val isScreenSharing: StateFlow<Boolean> get() = screenShare.isOn
 
@@ -149,13 +150,13 @@ class FishjamClient(
         )
 
     /** Core events waiting for the main thread, in the order the core sent them. */
-    private val coreEvents = Channel<CoreEvent>(Channel.UNLIMITED)
+    private val coreEvents = Channel<CoreEventQueueItem>(Channel.UNLIMITED)
 
     /** Called by the core on its own thread. It only queues the event, so the core never waits on the app. */
     private val coreListener =
         object : CoreEventListener {
             override fun onEvent(event: CoreEvent) {
-                coreEvents.trySend(event)
+                coreEvents.trySend(CoreEventQueueItem.Event(event))
             }
         }
 
@@ -190,11 +191,14 @@ class FishjamClient(
         networkMonitor.start()
         audioOutput.startObserving()
         // One handler at a time, in order. A handler that suspends, such as binding a track, makes the
-        // events behind it wait, so they never run out of order.
+        // events behind it wait, so they never run out of order. A barrier runs after the events queued
+        // before it, which is how the camera waits until a publish or mute has reached the sender.
         scope.launch(Dispatchers.Main) {
-            for (event in coreEvents) {
-                if (closed.get()) continue
-                dispatch(event)
+            for (item in coreEvents) {
+                when (item) {
+                    is CoreEventQueueItem.Event -> if (!closed.get()) dispatch(item.event)
+                    is CoreEventQueueItem.Barrier -> item.done.complete(Unit)
+                }
             }
         }
     }
@@ -434,6 +438,16 @@ class FishjamClient(
      */
     suspend fun selectCamera(deviceId: String) = camera.select(deviceId)
 
+    /**
+     * Sets the middleware that changes the camera track before it is published, or removes it with null.
+     * It runs on the open camera now, and on each later start. Setting it again replaces the previous one,
+     * and the previous one's [MiddlewareResult.onClear] runs after the new track has replaced the old one
+     * in the room, or after the camera is muted.
+     * [startCamera] still returns the raw camera track; show `roomState.localPeer.cameraTrack` to preview
+     * what is published.
+     */
+    suspend fun setCameraTrackMiddleware(middleware: TrackMiddleware?) = camera.setMiddleware(middleware)
+
     /** Starts the camera and returns its video track. Returns the running track when the camera is already on. */
     suspend fun startCamera(): VideoTrack = camera.start()
 
@@ -624,7 +638,7 @@ class FishjamClient(
 
     private fun withLocalCamera(current: RoomState): RoomState {
         val track = localCamera ?: return withoutLocalCameraPreview(current)
-        if (current.localPeer?.cameraTrack?.videoTrack != null) return current
+        if (current.localPeer?.cameraTrack?.videoTrack === track) return current
         val existing = current.localPeer?.cameraTrack
         val camera =
             Track(
@@ -693,6 +707,12 @@ class FishjamClient(
         ) = localSources.set(sourceId, track, kind, type, generation)
 
         override fun muteLocalSource(sourceId: String) = localSources.mute(sourceId)
+
+        override suspend fun awaitCoreEvents() {
+            val done = CompletableDeferred<Unit>()
+            if (coreEvents.trySend(CoreEventQueueItem.Barrier(done)).isFailure) return
+            done.await()
+        }
 
         override fun removeLocalSource(sourceId: String) = localSources.remove(sourceId)
 
@@ -784,6 +804,7 @@ class FishjamClient(
             joinResult?.cancel()
             joinResult = null
         }
+        camera.release()
         customSources.close()
         customVideo.close()
         customAudio.close()
@@ -912,6 +933,13 @@ class FishjamClient(
             throw IllegalStateException(error.detail)
         }
     }
+}
+
+/** An item in [FishjamClient]'s core event queue: an event from the core, or a waiter behind those events. */
+private sealed interface CoreEventQueueItem {
+    data class Event(val event: CoreEvent) : CoreEventQueueItem
+
+    class Barrier(val done: CompletableDeferred<Unit>) : CoreEventQueueItem
 }
 
 private fun bandwidthReason(reason: CoreBandwidthErrorReason): BandwidthErrorReason = when (reason) {
