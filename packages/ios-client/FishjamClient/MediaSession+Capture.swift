@@ -4,23 +4,50 @@ import Foundation
 import WebRTC
 
 extension MediaSession {
+    /// Asks for the room microphone. Applied on the session queue, so a Leave that
+    /// already queued its shutdown cannot turn the microphone off after this.
     func enableAudio() {
-        // Each activation is counted by RTCAudioSession. A second call with no matching
-        // deactivation leaves the session on, so skip it while this one is already active.
-        guard !audioActive else { return }
-        // A CallKit call activates this session itself, in didActivate. Doing it here
-        // fails with "Session activation failed" and leaves playback marked on, so the
-        // later activation does not start the audio unit.
-        if !CallKit.shared.hasActiveSession {
-            PlaybackAudioSession.shared.add(.room)
-        }
-        audioActive = true
+        enqueue { self.setAudioWanted(true) }
     }
 
     func disableAudio() {
-        guard audioActive else { return }
-        audioActive = false
-        PlaybackAudioSession.shared.remove(.room)
+        enqueue { self.setAudioWanted(false) }
+    }
+
+    /// Applies the latest request again. Used when CallKit refuses to start and the
+    /// microphone still has to come on through the playback session.
+    func reapplyAudio() {
+        enqueue { self.applyAudioWanted() }
+    }
+
+    private func setAudioWanted(_ wanted: Bool) {
+        audioWanted = wanted
+        applyAudioWanted()
+    }
+
+    private func applyAudioWanted() {
+        if audioWanted {
+            if playbackAudioShouldStart() {
+                PlaybackAudioSession.shared.add(.room)
+            }
+            audioActive = true
+        } else if audioActive {
+            audioActive = false
+            PlaybackAudioSession.shared.remove(.room)
+        }
+    }
+
+    /// CallKit starts the audio unit in `didActivate`. Starting it here as well fails
+    /// on a phone, and that later activation then never runs. The simulator does not
+    /// deliver `didActivate`, so the playback session has to start there.
+    private func playbackAudioShouldStart() -> Bool {
+        if CallKit.shared.isCallAudioActive { return false }
+        if !CallKit.shared.hasActiveSession { return true }
+        #if targetEnvironment(simulator)
+        return true
+        #else
+        return false
+        #endif
     }
 
     func cameraDevices() -> [CameraDevice] {

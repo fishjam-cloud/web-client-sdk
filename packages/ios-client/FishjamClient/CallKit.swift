@@ -217,6 +217,8 @@ public final class CallKit: NSObject, @unchecked Sendable {
     var onWaitingCallPromoted: (() -> Void)?
     /// Delivers each CallKit event in order, before the public `events` stream.
     var onEvent: ((CallKitEvent) -> Void)?
+    /// Called on the main thread when an outgoing call is refused. The call id is already cleared.
+    var onStartFailed: (() -> Void)?
     /// Called when a waiting call is declined or times out.
     var onWaitingCallDiscarded: (() -> Void)?
     /// Called when the current call is cleaned up, so VoIP can clear a buffered push.
@@ -424,6 +426,7 @@ public final class CallKit: NSObject, @unchecked Sendable {
                     FishjamLog.error("[CallKit] Failed to start call: \(error.localizedDescription)")
                     self.cleanupCurrentCall()
                     self.emit(.failed(message: error.localizedDescription))
+                    self.onStartFailed?()
                     return
                 }
                 self.emit(.started)
