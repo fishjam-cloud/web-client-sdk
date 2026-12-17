@@ -746,6 +746,7 @@ fun JoinScreen() {
                     }
                 }
             }
+            ChatPanel(client, peerName)
             EventLogPanel(client)
         }
         if (audioDialog) {
