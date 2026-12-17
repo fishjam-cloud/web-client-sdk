@@ -1,11 +1,13 @@
 import SwiftUI
 import WebRTC
 
+/// How `VideoView` fits a frame into its space. `contain` shows the whole frame. `cover` fills the space.
 public enum ObjectFit {
     case contain
     case cover
 }
 
+/// Draws `track`. `mirror` flips it horizontally, which is usual for the local camera.
 public struct VideoView: View {
     private let track: VideoTrack
     private let mirror: Bool

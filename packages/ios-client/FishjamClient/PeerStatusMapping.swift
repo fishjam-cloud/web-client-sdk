@@ -1,5 +1,6 @@
 import Foundation
 
+/// Why the peer token was rejected.
 public enum AuthErrorReason: String, Equatable {
     case missingToken = "missing token"
     case invalidToken = "invalid token"
@@ -8,6 +9,7 @@ public enum AuthErrorReason: String, Equatable {
     case peerNotFound = "peer not found"
 }
 
+/// Why `joinRoom` failed after the token was accepted. `socketClosed` means the socket closed first.
 public enum JoinErrorReason: String, Equatable {
     case reachedPeersLimit = "reached peers limit"
     case roomNotFound = "room not found"
@@ -16,12 +18,14 @@ public enum JoinErrorReason: String, Equatable {
     case socketClosed = "socket closed"
 }
 
+/// The message and reasons on a failed join.
 public struct ConnectionFailure: Equatable {
     public let message: String
     public let authReason: AuthErrorReason?
     public let joinReason: JoinErrorReason?
 }
 
+/// Where this client is in joining a room. `error` is a failed join or a socket that closed before join.
 public enum PeerStatus: Equatable {
     case idle
     case connecting
@@ -58,6 +62,7 @@ public enum ReconnectionStatus: String {
     case error
 }
 
+/// Thrown by `FishjamClient.joinRoom` when auth or join fails. `message` is the reason.
 public struct JoinRoomError: LocalizedError, Equatable {
     public let message: String
     public let authReason: AuthErrorReason?
