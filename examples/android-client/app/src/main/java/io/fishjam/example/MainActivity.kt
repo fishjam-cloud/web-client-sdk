@@ -93,6 +93,8 @@ import io.fishjam.client.BandwidthLimit
 import io.fishjam.client.BandwidthLimits
 import io.fishjam.client.CameraDevice
 import io.fishjam.client.FishjamClient
+import io.fishjam.client.ForegroundService
+import io.fishjam.client.ForegroundServiceConfig
 import io.fishjam.client.ObjectFit
 import io.fishjam.client.PeerStatus
 import io.fishjam.client.PeerWithTracks
@@ -231,10 +233,22 @@ fun JoinScreen() {
                 VideoConfig.Simulcast(
                     sentQualities = listOf(Variant.Low, Variant.Medium, Variant.High)
                 )
-            )
+            ).also { created ->
+                created.foregroundServiceConfig =
+                    ForegroundServiceConfig(
+                        enableCamera = true,
+                        enableMicrophone = true,
+                        notificationTitle = "Fishjam example",
+                        notificationContent = "Your call is ongoing. Tap to return.",
+                        statusBarIcon = R.drawable.ic_stat_call
+                    )
+            }
         }
     DisposableEffect(client) {
-        onDispose { client.close() }
+        onDispose {
+            ForegroundService.stop(context)
+            client.close()
+        }
     }
     val scope = rememberCoroutineScope()
     val peerStatus by client.peerStatus.collectAsState()
