@@ -38,7 +38,7 @@ class VideoFileSource(
         handler.post { startOnThread() }
     }
 
-    fun stop() {
+    suspend fun stop() {
         if (!running && player == null) return
         running = false
         handler.post {
