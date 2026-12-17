@@ -41,6 +41,12 @@ enum class LivestreamError {
     /** There is no such stream (HTTP 404). */
     StreamNotFound,
 
+    /** A streamer is already publishing to this room (HTTP 409). */
+    StreamerAlreadyConnected,
+
+    /** The peer connection dropped after it was established. The SDK disconnected. */
+    ConnectionLost,
+
     /** Any other failure, including network errors and timeouts. */
     UnknownError
 }
@@ -60,26 +66,31 @@ sealed class ConnectViewerConfig {
 
 private const val DEFAULT_LIVESTREAM_DOMAIN = "https://fishjam.io"
 private const val WHEP_PATH = "/api/v1/live/api/whep"
+private const val WHIP_PATH = "/api/v1/live/api/whip"
 private const val ICE_GATHERING_TIMEOUT_MS = 3_000L
 private const val FIRST_TRACK_TIMEOUT_MS = 10_000L
 private const val TAG = "FishjamLivestream"
 
 /**
- * The WHEP endpoint of [fishjamId]: the origin of the id when it is a URL, `https://fishjam.io` otherwise.
+ * The origin of [fishjamId] when it is a URL, `https://fishjam.io` otherwise.
  * Throws [IllegalArgumentException] for a blank id.
  */
-internal fun livestreamWhepBaseUrl(fishjamId: String): String {
-    require(fishjamId.isNotBlank()) { "fishjamId is required to build a livestream WHEP URL." }
+internal fun livestreamOrigin(fishjamId: String): String {
+    require(fishjamId.isNotBlank()) { "fishjamId is required to build a livestream URL." }
     val uri = runCatching { URI(fishjamId.trim()) }.getOrNull()
-    val origin =
-        if (uri?.scheme != null && uri.host != null) {
-            val port = if (uri.port != -1) ":${uri.port}" else ""
-            "${uri.scheme}://${uri.host}$port"
-        } else {
-            DEFAULT_LIVESTREAM_DOMAIN
-        }
-    return origin + WHEP_PATH
+    return if (uri?.scheme != null && uri.host != null) {
+        val port = if (uri.port != -1) ":${uri.port}" else ""
+        "${uri.scheme}://${uri.host}$port"
+    } else {
+        DEFAULT_LIVESTREAM_DOMAIN
+    }
 }
+
+/** The WHEP endpoint of [fishjamId]. Throws [IllegalArgumentException] for a blank id. */
+internal fun livestreamWhepBaseUrl(fishjamId: String): String = livestreamOrigin(fishjamId) + WHEP_PATH
+
+/** The WHIP endpoint of [fishjamId]. Throws [IllegalArgumentException] for a blank id. */
+internal fun livestreamWhipUrl(fishjamId: String): String = livestreamOrigin(fishjamId) + WHIP_PATH
 
 internal fun whepUrl(config: ConnectViewerConfig, baseUrl: String, override: String?): String {
     if (override != null) return override
@@ -93,6 +104,12 @@ internal fun livestreamErrorForStatus(status: Int): LivestreamError = when (stat
     401 -> LivestreamError.Unauthorized
     404 -> LivestreamError.StreamNotFound
     else -> LivestreamError.UnknownError
+}
+
+/** WHIP maps 409 to [LivestreamError.StreamerAlreadyConnected]. WHEP keeps it as [LivestreamError.UnknownError]. */
+internal fun livestreamPublishErrorForStatus(status: Int): LivestreamError = when (status) {
+    409 -> LivestreamError.StreamerAlreadyConnected
+    else -> livestreamErrorForStatus(status)
 }
 
 internal fun isLivestreamConnected(state: PeerConnection.PeerConnectionState): Boolean =
@@ -112,7 +129,7 @@ class LivestreamViewer(
 ) : AutoCloseable {
     private val appContext = context.applicationContext
     private val baseUrl = livestreamWhepBaseUrl(fishjamId)
-    private val signaling = WhepSignaling()
+    private val signaling = WebRtcHttpSignaling()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val connectLock = Mutex()
     private val lock = Any()
@@ -133,7 +150,10 @@ class LivestreamViewer(
 
     private val _error = MutableStateFlow<LivestreamError?>(null)
 
-    /** The error of the last [connect], or `null`. Cleared when the next [connect] starts. */
+    /**
+     * The error of the last [connect], or [LivestreamError.ConnectionLost] when a drop ended playback.
+     * `null` after a connect that succeeded. Cleared when the next [connect] starts.
+     */
     val error: StateFlow<LivestreamError?> = _error.asStateFlow()
 
     /**
@@ -263,8 +283,8 @@ class LivestreamViewer(
         stop(target)
     }
 
-    private fun stop(target: Session) {
-        if (!target.stopped.compareAndSet(false, true)) return
+    private fun stop(target: Session): Boolean {
+        if (!target.stopped.compareAndSet(false, true)) return false
         synchronized(lock) {
             if (session === target) {
                 session = null
@@ -284,6 +304,7 @@ class LivestreamViewer(
                 target.connection?.dispose()
             }
         synchronized(lock) { lastStop = job }
+        return true
     }
 
     private inner class Session(val token: String?) {
@@ -341,7 +362,7 @@ class LivestreamViewer(
                     val dropped = wasConnected && !connected
                     wasConnected = connected
                     if (dropped) {
-                        stop(this@Session)
+                        if (stop(this@Session)) _error.value = LivestreamError.ConnectionLost
                         return
                     }
                     synchronized(lock) { if (session === this@Session) _isConnected.value = connected }
@@ -350,7 +371,7 @@ class LivestreamViewer(
     }
 }
 
-private suspend fun PeerConnection.createOfferAwait(): SessionDescription =
+internal suspend fun PeerConnection.createOfferAwait(): SessionDescription =
     suspendCancellableCoroutine { continuation ->
         createOffer(
             object : SdpObserver {
@@ -374,17 +395,17 @@ private suspend fun PeerConnection.createOfferAwait(): SessionDescription =
         )
     }
 
-private suspend fun PeerConnection.setLocalDescriptionAwait(description: SessionDescription) =
+internal suspend fun PeerConnection.setLocalDescriptionAwait(description: SessionDescription) =
     suspendCancellableCoroutine { continuation ->
         setLocalDescription(setObserver(continuation), description)
     }
 
-private suspend fun PeerConnection.setRemoteDescriptionAwait(description: SessionDescription) =
+internal suspend fun PeerConnection.setRemoteDescriptionAwait(description: SessionDescription) =
     suspendCancellableCoroutine { continuation ->
         setRemoteDescription(setObserver(continuation), description)
     }
 
-private fun setObserver(continuation: kotlinx.coroutines.CancellableContinuation<Unit>) = object : SdpObserver {
+internal fun setObserver(continuation: kotlinx.coroutines.CancellableContinuation<Unit>) = object : SdpObserver {
     override fun onCreateSuccess(description: SessionDescription?) = Unit
 
     override fun onCreateFailure(error: String?) = Unit
@@ -398,5 +419,5 @@ private fun setObserver(continuation: kotlinx.coroutines.CancellableContinuation
     }
 }
 
-private fun sdpFailure(message: String?) =
+internal fun sdpFailure(message: String?) =
     LivestreamException(LivestreamError.UnknownError, cause = IllegalStateException(message))

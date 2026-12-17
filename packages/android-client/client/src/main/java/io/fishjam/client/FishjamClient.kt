@@ -26,6 +26,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
+import org.webrtc.AudioTrack
+import org.webrtc.VideoTrack
 import uniffi.fishjam_core.CoreBandwidthErrorReason
 import uniffi.fishjam_core.CoreClientConfig
 import uniffi.fishjam_core.CoreEvent
@@ -44,7 +46,7 @@ import uniffi.fishjam_core.installLogger
  */
 class FishjamClient(
     context: Context,
-    fishjamId: String,
+    internal val fishjamId: String,
     debug: Boolean = false,
     reconnect: ReconnectConfig = ReconnectConfig(),
     private val bandwidthLimits: BandwidthLimits = BandwidthLimits(),
@@ -54,7 +56,8 @@ class FishjamClient(
 
     /**
      * When set, [joinRoom] starts this foreground service while the app is still visible,
-     * and the client stops it when the room goes idle or errors, and in [close].
+     * and a connected livestream starts it too.
+     * The client stops it when neither a room nor a livestream is active, and in [close].
      * A reconnect does not start it again.
      * Leave this unset for a VoIP call, which runs its own phone-call service.
      * [ForegroundService.start] and [ForegroundService.stop] stay available for screen sharing
@@ -63,6 +66,8 @@ class FishjamClient(
     var foregroundServiceConfig: ForegroundServiceConfig? = null
 
     private val foregroundServiceStarted = AtomicBoolean(false)
+    private val livestreamActive = AtomicBoolean(false)
+    private val livestreamEpoch = AtomicInteger(0)
     private val _peerStatus = MutableStateFlow<PeerStatus>(PeerStatus.Idle)
     val peerStatus: StateFlow<PeerStatus> = _peerStatus.asStateFlow()
 
@@ -184,6 +189,30 @@ class FishjamClient(
             )
         networkMonitor.start()
         audioOutput.startObserving()
+    }
+
+    internal fun peerConnectionFactory() = session.peerConnectionFactory()
+
+    /** A livestream finished negotiating. Starts [foregroundServiceConfig] unless it is already running. */
+    internal suspend fun livestreamConnected() {
+        val epoch = livestreamEpoch.get()
+        livestreamActive.set(true)
+        if (livestreamEpoch.get() != epoch) {
+            livestreamActive.set(false)
+            return
+        }
+        startOwnedForegroundService()
+        if (livestreamEpoch.get() != epoch) {
+            livestreamActive.set(false)
+            stopOwnedForegroundService()
+        }
+    }
+
+    /** A livestream ended. Stops [foregroundServiceConfig] when no room is active either. */
+    internal fun livestreamEnded() {
+        livestreamEpoch.incrementAndGet()
+        if (!livestreamActive.compareAndSet(true, false)) return
+        stopOwnedForegroundService()
     }
 
     /** WebRTC stats for the connection, or for one track when [trackId] is set. */
@@ -386,7 +415,8 @@ class FishjamClient(
      */
     suspend fun selectCamera(deviceId: String) = camera.select(deviceId)
 
-    suspend fun startCamera() = camera.start()
+    /** Starts the camera and returns its video track. Returns the running track when the camera is already on. */
+    suspend fun startCamera(): VideoTrack = camera.start()
 
     suspend fun stopCamera() = camera.stop()
 
@@ -413,17 +443,22 @@ class FishjamClient(
     suspend fun requestMicrophonePermission(): PermissionStatus =
         OsPermissions.request(appContext, Manifest.permission.RECORD_AUDIO)
 
-    suspend fun startMicrophone() = microphone.start()
+    /**
+     * Starts the microphone and returns its audio track.
+     * Returns the running track when the microphone is already on.
+     */
+    suspend fun startMicrophone(): AudioTrack = microphone.start()
 
     suspend fun stopMicrophone() = microphone.stop()
 
     suspend fun toggleMicrophone() = microphone.toggle()
 
     /**
-     * Asks for screen capture consent, then publishes a `screenShareVideo` track.
+     * Asks for screen capture consent, then returns the screen-share video track.
+     * Returns the running track when screen sharing is already on.
      * Start [ForegroundService] with [ForegroundServiceConfig.enableScreenSharing] set first.
      */
-    suspend fun startScreenShare() = screenShare.start()
+    suspend fun startScreenShare(): VideoTrack = screenShare.start()
 
     suspend fun stopScreenShare() = screenShare.stop()
 
@@ -609,7 +644,9 @@ class FishjamClient(
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        stopOwnedForegroundService()
+        livestreamActive.set(false)
+        livestreamEpoch.incrementAndGet()
+        stopOwnedForegroundService(force = true)
         audioOutput.stopObserving()
         networkMonitor.stop()
         synchronized(joinLock) {
@@ -632,13 +669,14 @@ class FishjamClient(
         foregroundServiceStarted.set(true)
     }
 
-    private fun stopOwnedForegroundService() {
+    private fun stopOwnedForegroundService(force: Boolean = false) {
         val config = foregroundServiceConfig
         val step =
             foregroundServiceOwnerStep(
                 config,
                 foregroundServiceStarted.get(),
-                status = PeerStatus.Idle
+                status = if (force) PeerStatus.Idle else _peerStatus.value,
+                streamActive = !force && livestreamActive.get()
             )
         if (step != ForegroundServiceOwnerStep.Stop) return
         foregroundServiceStarted.set(false)

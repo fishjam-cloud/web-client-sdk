@@ -8,6 +8,10 @@ public enum LivestreamError: Error, Equatable {
     case unauthorized
     /// There is no such stream (HTTP 404).
     case streamNotFound
+    /// A streamer is already publishing to this room (HTTP 409).
+    case streamerAlreadyConnected
+    /// The peer connection dropped after it was established. The SDK disconnected.
+    case connectionLost
     /// Any other failure, including network errors and timeouts.
     case unknownError
 }
@@ -35,12 +39,13 @@ public final class LivestreamViewer: ObservableObject {
     @Published public private(set) var videoTrack: VideoTrack?
     /// `true` while the peer connection is connected.
     @Published public private(set) var isConnected = false
-    /// The error of the last `connect`, or `nil`. Cleared when the next `connect` starts.
+    /// The error of the last `connect`, or `connectionLost` when a drop ended playback.
+    /// `nil` after a connect that succeeded. Cleared when the next `connect` starts.
     @Published public private(set) var error: LivestreamError?
 
     private let baseUrl: String
     private let debug: Bool
-    private let signaling = WhepSignaling()
+    private let signaling = WebRtcHttpSignaling()
     private var factory: RTCPeerConnectionFactory?
     private var session: Session?
 
@@ -129,7 +134,7 @@ public final class LivestreamViewer: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 if dropped {
-                    self.stop(target)
+                    if self.stop(target) { self.error = .connectionLost }
                 } else if self.session === target, !target.isStopped {
                     self.isConnected = connected
                 }
@@ -166,6 +171,14 @@ public final class LivestreamViewer: ObservableObject {
         guard let local = connection.localDescription?.sdp else { throw LivestreamError.unknownError }
 
         let answer = try await signaling.postOffer(url: url, token: target.token, offerSdp: local)
+        if target.isStopped {
+            let signaling = signaling
+            let token = target.token
+            if let resource = answer.resource {
+                Task.detached { await signaling.delete(resource: resource, token: token) }
+            }
+            throw CancellationError()
+        }
         target.resource = answer.resource
         try await connection.setRemoteDescription(RTCSessionDescription(type: .answer, sdp: answer.sdp))
         guard try await target.firstTrack.wait(timeout: firstTrackTimeout) else {
@@ -188,8 +201,8 @@ public final class LivestreamViewer: ObservableObject {
         stop(target)
     }
 
-    private func stop(_ target: Session) {
-        guard target.markStopped() else { return }
+    private func stop(_ target: Session) -> Bool {
+        guard target.markStopped() else { return false }
         if session === target {
             session = nil
             videoTrack = nil
@@ -204,6 +217,7 @@ public final class LivestreamViewer: ObservableObject {
             let token = target.token
             Task.detached { await signaling.delete(resource: resource, token: token) }
         }
+        return true
     }
 
     private func enablePlaybackAudio() {

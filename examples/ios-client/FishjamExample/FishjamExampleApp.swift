@@ -16,6 +16,7 @@ private enum ExampleScreen {
     case home
     case room
     case livestream
+    case livestreamStreamer
 }
 
 /// One screen at a time. The room client, and its microphone and camera, exist only
@@ -44,6 +45,8 @@ private struct ExampleHome: View {
                 JoinView()
             case .livestream:
                 LivestreamViewerView()
+            case .livestreamStreamer:
+                LivestreamStreamerView()
             }
         }
     }
@@ -52,7 +55,8 @@ private struct ExampleHome: View {
         switch screen {
         case .home: return ""
         case .room: return "Room"
-        case .livestream: return "Livestream"
+        case .livestream: return "Livestream viewer"
+        case .livestreamStreamer: return "Livestream streamer"
         }
     }
 }
@@ -68,7 +72,9 @@ private struct ExampleMenu: View {
                 .foregroundStyle(.secondary)
             Button("Room") { open(.room) }
                 .buttonStyle(.borderedProminent)
-            Button("Livestream") { open(.livestream) }
+            Button("Livestream viewer") { open(.livestream) }
+                .buttonStyle(.borderedProminent)
+            Button("Livestream streamer") { open(.livestreamStreamer) }
                 .buttonStyle(.borderedProminent)
             Spacer()
         }
@@ -109,6 +115,8 @@ struct JoinView: View {
     @State var connectionToast: ConnectionToast?
     @State var toastDismiss: Task<Void, Never>?
     @State var deviceSetup = DeviceSetup()
+    @State var localVideo: VideoTrack?
+    @State var localScreen: VideoTrack?
     @State var permissionsDenied = false
     @State var audioDialog = false
     @State var showCameraLimits = false
@@ -186,12 +194,14 @@ struct JoinView: View {
             applyConnectionToast()
         }
         .task {
-            await prepareDevices(
+            if let video = await prepareDevices(
                 client: client,
                 setup: deviceSetup,
                 notice: $notice,
                 permissionsDenied: $permissionsDenied
-            )
+            ) {
+                localVideo = video
+            }
         }
         .task { await handleCallKitEvents() }
         .onAppear {
@@ -208,13 +218,21 @@ struct JoinView: View {
         .onChange(of: scenePhase) { phase in
             guard phase == .active else { return }
             Task {
-                await prepareDevices(
+                if let video = await prepareDevices(
                     client: client,
                     setup: deviceSetup,
                     notice: $notice,
                     permissionsDenied: $permissionsDenied
-                )
+                ) {
+                    localVideo = video
+                }
             }
+        }
+        .onChange(of: client.isCameraOn) { on in
+            if !on { localVideo = nil }
+        }
+        .onChange(of: client.isScreenSharing) { on in
+            if !on { localScreen = nil }
         }
     }
 }
