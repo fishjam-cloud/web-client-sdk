@@ -1,3 +1,4 @@
+import AVFoundation
 import CallKit
 @testable import FishjamClient
 import XCTest
@@ -14,6 +15,14 @@ final class CallKitTests: XCTestCase {
         XCTAssertEqual(cxEndedReason(.failed), .failed)
     }
 
+    func testVideoCallStartsOnTheSpeakerOnlyFromTheEarpiece() {
+        XCTAssertTrue(videoCallShouldUseSpeaker(isVideo: true, outputPorts: [.builtInReceiver]))
+        XCTAssertFalse(videoCallShouldUseSpeaker(isVideo: false, outputPorts: [.builtInReceiver]))
+        XCTAssertFalse(videoCallShouldUseSpeaker(isVideo: true, outputPorts: [.builtInSpeaker]))
+        XCTAssertFalse(videoCallShouldUseSpeaker(isVideo: true, outputPorts: [.bluetoothHFP]))
+        XCTAssertFalse(videoCallShouldUseSpeaker(isVideo: true, outputPorts: []))
+    }
+
     func testRejectsAnEmptyDisplayName() {
         XCTAssertThrowsError(try validateCallKitConfig(CallKitConfig(displayName: "", isVideo: false))) { error in
             XCTAssertEqual(error as? CallKitError, .emptyDisplayName)
@@ -25,6 +34,12 @@ final class CallKitTests: XCTestCase {
     func testDefaults() {
         XCTAssertNil(config.handle)
         XCTAssertFalse(config.isDialing)
+    }
+
+    func testProviderResetOnlyCleansUpWhenACallExists() {
+        XCTAssertFalse(providerResetNeedsCleanup(hasCurrentCall: false, hasWaitingCall: false))
+        XCTAssertTrue(providerResetNeedsCleanup(hasCurrentCall: true, hasWaitingCall: false))
+        XCTAssertTrue(providerResetNeedsCleanup(hasCurrentCall: false, hasWaitingCall: true))
     }
 
     func testStartsWhenConnectedAndEndsWhenTheRoomEnds() {

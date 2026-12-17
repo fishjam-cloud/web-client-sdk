@@ -1,6 +1,7 @@
 package io.fishjam.client
 
 import android.media.AudioDeviceInfo
+import androidx.annotation.RestrictTo
 
 /** One audio output device. [id] is the value passed to [FishjamClient.selectAudioOutput]. */
 data class AudioDevice(
@@ -84,6 +85,24 @@ internal fun audioDeviceType(platformType: Int): AudioDeviceType = when (platfor
     AudioDeviceInfo.TYPE_BUS -> AudioDeviceType.CarAudio
     AudioDeviceInfo.TYPE_HEARING_AID -> AudioDeviceType.HearingAid
     else -> AudioDeviceType.Unknown
+}
+
+/**
+ * One Telecom endpoint, as an [AudioDevice].
+ * Type numbers match `CallEndpointCompat`: 1 earpiece, 2 Bluetooth, 3 wired, 4 speaker, 5 streaming.
+ * [id] is the endpoint identifier, which [FishjamClient.selectAudioOutput] sends back during a call.
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+fun telecomAudioDevice(id: String, name: String, endpointType: Int): AudioDevice {
+    val (type, nativeType) = when (endpointType) {
+        1 -> AudioDeviceType.Earpiece to "earpiece"
+        2 -> AudioDeviceType.Bluetooth to "bluetooth"
+        3 -> AudioDeviceType.WiredHeadset to "wiredHeadset"
+        4 -> AudioDeviceType.Speaker to "speaker"
+        5 -> AudioDeviceType.Unknown to "streaming"
+        else -> AudioDeviceType.Unknown to "unknown"
+    }
+    return AudioDevice(type = type, nativeType = nativeType, name = name, id = id)
 }
 
 internal fun audioDeviceNativeType(platformType: Int): String = when (platformType) {

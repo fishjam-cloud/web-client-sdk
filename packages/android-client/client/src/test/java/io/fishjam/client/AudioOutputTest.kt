@@ -26,6 +26,34 @@ class AudioOutputTest {
     }
 
     @Test
+    fun mapsTelecomEndpoints() {
+        assertEquals(
+            AudioDevice(AudioDeviceType.Earpiece, "earpiece", "Phone", "e1"),
+            telecomAudioDevice("e1", "Phone", 1)
+        )
+        assertEquals(
+            AudioDevice(AudioDeviceType.Bluetooth, "bluetooth", "Buds", "b1"),
+            telecomAudioDevice("b1", "Buds", 2)
+        )
+        assertEquals(
+            AudioDevice(AudioDeviceType.WiredHeadset, "wiredHeadset", "Headset", "w1"),
+            telecomAudioDevice("w1", "Headset", 3)
+        )
+        assertEquals(
+            AudioDevice(AudioDeviceType.Speaker, "speaker", "Speaker", "s1"),
+            telecomAudioDevice("s1", "Speaker", 4)
+        )
+        assertEquals(
+            AudioDevice(AudioDeviceType.Unknown, "streaming", "Watch", "t1"),
+            telecomAudioDevice("t1", "Watch", 5)
+        )
+        assertEquals(
+            AudioDevice(AudioDeviceType.Unknown, "unknown", "Other", "u1"),
+            telecomAudioDevice("u1", "Other", 99)
+        )
+    }
+
+    @Test
     fun entersOnConnectedAndLeavesWhenTheRoomEnds() {
         assertEquals(true, communicationModeChange(PeerStatus.Idle, PeerStatus.Connected))
         assertEquals(null, communicationModeChange(PeerStatus.Connecting, PeerStatus.Idle))

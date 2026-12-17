@@ -76,6 +76,7 @@ dependencies {
     implementation(libs.coroutines.android)
     api(libs.serialization.json)
     api(libs.webrtc)
+    implementation(libs.androidx.core)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
