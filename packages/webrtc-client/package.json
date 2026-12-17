@@ -6,11 +6,11 @@
   "author": "Fishjam Team",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/fishjam-cloud/web-client-sdk.git",
+    "url": "git+https://github.com/fishjam-cloud/client-sdk.git",
     "directory": "packages/webrtc-client"
   },
-  "homepage": "https://github.com/fishjam-cloud/web-client-sdk#readme",
-  "bugs": "https://github.com/fishjam-cloud/web-client-sdk/issues",
+  "homepage": "https://github.com/fishjam-cloud/client-sdk#readme",
+  "bugs": "https://github.com/fishjam-cloud/client-sdk/issues",
   "keywords": [
     "webrtc",
     "fishjam"
