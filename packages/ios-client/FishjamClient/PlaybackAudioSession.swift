@@ -40,9 +40,6 @@ final class PlaybackAudioSession {
     }
 
     private func activate() {
-        #if targetEnvironment(simulator)
-        // The simulator voice-processing audio unit aborts inside AudioUnitInitialize.
-        #else
         let session = RTCAudioSession.sharedInstance()
         session.useManualAudio = true
         session.lockForConfiguration()
@@ -59,12 +56,9 @@ final class PlaybackAudioSession {
         }
         session.unlockForConfiguration()
         session.isAudioEnabled = true
-        #endif
     }
 
     private func deactivate() {
-        #if targetEnvironment(simulator)
-        #else
         let session = RTCAudioSession.sharedInstance()
         session.lockForConfiguration()
         session.isAudioEnabled = false
@@ -74,6 +68,5 @@ final class PlaybackAudioSession {
             FishjamLog.error("Fishjam audio session failed: \(error.localizedDescription)")
         }
         session.unlockForConfiguration()
-        #endif
     }
 }
