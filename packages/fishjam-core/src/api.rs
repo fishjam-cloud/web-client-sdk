@@ -155,6 +155,10 @@ impl FishjamCoreClient {
         self.client.set_remote_description_result();
     }
 
+    pub fn set_remote_description_failed(&self, error: String) {
+        self.client.set_remote_description_failed(&error);
+    }
+
     pub fn add_ice_candidate_result(&self) {
         self.client.add_ice_candidate_result();
     }
