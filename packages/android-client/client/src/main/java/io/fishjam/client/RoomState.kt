@@ -14,6 +14,11 @@ data class TrackMetadata(
     val displayName: String?
 )
 
+enum class VadStatus {
+    Silence,
+    Speech
+}
+
 data class Track(
     val trackId: String,
     val metadata: TrackMetadata?,
@@ -22,7 +27,8 @@ data class Track(
     /** Layers this track may send or receive. [SimulcastConfig.Disabled] when the track is not simulcast. */
     val simulcastConfig: SimulcastConfig = SimulcastConfig.Disabled,
     /** The simulcast layer currently received. Null until the server reports one, and for a track that is not simulcast. */
-    val encoding: Variant? = null
+    val encoding: Variant? = null,
+    val vadStatus: VadStatus = VadStatus.Silence
 )
 
 /** Peer metadata from the app, and server metadata attached to the same peer. */
@@ -194,8 +200,46 @@ private fun trackOf(proto: SdkApi.TrackState): Track = Track(
     videoTrack = null,
     audioTrack = null,
     simulcastConfig = if (proto.hasSimulcastConfig()) simulcastOf(proto.simulcastConfig) else SimulcastConfig.Disabled,
-    encoding = variantOf(proto.encoding)
+    encoding = variantOf(proto.encoding),
+    vadStatus = vadStatusOf(proto.vadStatus)
 )
+
+internal fun vadStatusOf(status: SdkApi.VadStatus): VadStatus = when (status) {
+    SdkApi.VadStatus.VAD_STATUS_SPEECH -> VadStatus.Speech
+    else -> VadStatus.Silence
+}
+
+internal fun RoomState.withVoiceActivity(peerId: String, trackId: String, status: VadStatus): RoomState {
+    val local = localPeer?.updatingVoiceActivity(peerId, trackId, status)
+    val remotes = remotePeers.map { peer -> peer.updatingVoiceActivity(peerId, trackId, status) }
+    if (local == localPeer && remotes == remotePeers) return this
+    return copy(localPeer = local, remotePeers = remotes)
+}
+
+private fun PeerWithTracks.updatingVoiceActivity(peerId: String, trackId: String, status: VadStatus): PeerWithTracks {
+    if (id != peerId) return this
+    val mic = microphoneTrack ?: return this
+    if (mic.trackId != trackId) return this
+    return withMicrophoneVad(status)
+}
+
+/** Local peer first, then remote peers. A peer with no microphone is silent. */
+internal fun voiceActivityOf(room: RoomState): Map<String, Boolean> {
+    val speaking = linkedMapOf<String, Boolean>()
+    room.localPeer?.let { peer -> speaking[peer.id] = peer.microphoneTrack?.vadStatus == VadStatus.Speech }
+    room.remotePeers.forEach { peer -> speaking[peer.id] = peer.microphoneTrack?.vadStatus == VadStatus.Speech }
+    return speaking
+}
+
+internal fun PeerWithTracks.withMicrophoneVad(status: VadStatus): PeerWithTracks {
+    val mic = microphoneTrack ?: return this
+    if (mic.vadStatus == status) return this
+    val updated = mic.copy(vadStatus = status)
+    return copy(
+        microphoneTrack = updated,
+        tracks = tracks.map { track -> if (track.trackId == updated.trackId) updated else track }
+    )
+}
 
 private fun metadataOf(proto: SdkApi.TrackMetadata): TrackMetadata = TrackMetadata(
     type = trackTypeName(proto.type),

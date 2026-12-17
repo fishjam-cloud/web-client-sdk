@@ -10,6 +10,11 @@ public struct TrackMetadata {
     public var displayName: String?
 }
 
+public enum VadStatus: Equatable {
+    case silence
+    case speech
+}
+
 public struct Track {
     public var trackId: String
     public var metadata: TrackMetadata?
@@ -19,6 +24,7 @@ public struct Track {
     public var simulcastConfig = SimulcastConfig.disabled
     /// The simulcast layer currently received. Nil until the server reports one, and for a track that is not simulcast.
     public var encoding: Variant?
+    public var vadStatus = VadStatus.silence
 }
 
 /// Peer metadata from the app, and server metadata attached to the same peer.
@@ -239,8 +245,70 @@ private func track(of proto: Fishjam_Sdk_TrackState) -> Track {
         videoTrack: nil,
         audioTrack: nil,
         simulcastConfig: proto.hasSimulcastConfig ? simulcastConfig(of: proto.simulcastConfig) : .disabled,
-        encoding: variant(of: proto.encoding)
+        encoding: variant(of: proto.encoding),
+        vadStatus: vadStatus(of: proto.vadStatus)
     )
+}
+
+func vadStatus(of status: Fishjam_Sdk_VadStatus) -> VadStatus {
+    switch status {
+    case .speech:
+        return .speech
+    case .silence, .unspecified, .UNRECOGNIZED:
+        return .silence
+    }
+}
+
+/// Local peer first, then remote peers. A peer with no microphone is silent.
+func voiceActivityMap(of room: RoomState) -> [String: Bool] {
+    var speaking: [String: Bool] = [:]
+    if let local = room.localPeer {
+        speaking[local.id] = local.microphoneTrack?.vadStatus == .speech
+    }
+    for peer in room.remotePeers {
+        speaking[peer.id] = peer.microphoneTrack?.vadStatus == .speech
+    }
+    return speaking
+}
+
+extension PeerWithTracks {
+    func updatingVoiceActivity(peerId: String, trackId: String, status: VadStatus) -> PeerWithTracks {
+        guard id == peerId, let mic = microphoneTrack, mic.trackId == trackId else { return self }
+        return withMicrophoneVad(status)
+    }
+
+    func withMicrophoneVad(_ status: VadStatus) -> PeerWithTracks {
+        guard var mic = microphoneTrack, mic.vadStatus != status else { return self }
+        mic.vadStatus = status
+        var copy = self
+        copy.microphoneTrack = mic
+        if let index = copy.tracks.firstIndex(where: { $0.trackId == mic.trackId }) {
+            copy.tracks[index].vadStatus = status
+        }
+        return copy
+    }
+}
+
+extension RoomState {
+    func withVoiceActivity(peerId: String, trackId: String, status: VadStatus) -> RoomState {
+        var copy = self
+        if let local = localPeer {
+            copy.localPeer = local.updatingVoiceActivity(peerId: peerId, trackId: trackId, status: status)
+        }
+        copy.remotePeers = remotePeers.map { peer in
+            peer.updatingVoiceActivity(peerId: peerId, trackId: trackId, status: status)
+        }
+        return copy
+    }
+
+    func applyingLocalMicrophoneVad(_ status: VadStatus) -> RoomState {
+        guard let local = localPeer, let mic = local.microphoneTrack, mic.vadStatus != status else {
+            return self
+        }
+        var copy = self
+        copy.localPeer = local.withMicrophoneVad(status)
+        return copy
+    }
 }
 
 private func metadata(of proto: Fishjam_Sdk_TrackMetadata) -> TrackMetadata {

@@ -52,6 +52,7 @@ struct JoinView: View {
             appGroupId: "group.io.fishjam.ios.example",
             extensionBundleId: "io.fishjam.ios.example.ScreenBroadcastExtension"
         )
+        client.startLocalVoiceActivity()
         return client
     }()
     @State var roomName = "testtest"
