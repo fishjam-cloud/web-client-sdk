@@ -55,7 +55,7 @@ final class PlaybackAudioSession {
             )
             try session.setActive(true)
         } catch {
-            NSLog("Fishjam audio session failed: %@", error.localizedDescription)
+            FishjamLog.error("Fishjam audio session failed: \(error.localizedDescription)")
         }
         session.unlockForConfiguration()
         session.isAudioEnabled = true
@@ -71,7 +71,7 @@ final class PlaybackAudioSession {
         do {
             try session.setActive(false)
         } catch {
-            NSLog("Fishjam audio session failed: %@", error.localizedDescription)
+            FishjamLog.error("Fishjam audio session failed: \(error.localizedDescription)")
         }
         session.unlockForConfiguration()
         #endif

@@ -1,6 +1,5 @@
 package io.fishjam.client
 
-import android.util.Log
 import java.nio.ByteBuffer
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -119,7 +118,7 @@ internal class DataChannels(
     fun onMessage(link: DataChannelLink, bytes: ByteArray) {
         val payload = decode(bytes)
         if (payload == null) {
-            Log.w(TAG, "Dropped a data channel message that is not a binary ChannelMessage")
+            FishjamLog.w(TAG, "Dropped a data channel message that is not a binary ChannelMessage")
             return
         }
         val targets = subscribers.getValue(link.type).toList()
@@ -149,7 +148,7 @@ internal class DataChannels(
             )
         }
         if (!link.send(encoded)) {
-            Log.w(TAG, "Data channel ${type.label} send failed")
+            FishjamLog.w(TAG, "Data channel ${type.label} send failed")
         }
     }
 

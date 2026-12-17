@@ -13,7 +13,6 @@ import android.content.pm.ServiceInfo
 import android.content.res.Resources
 import android.os.Build
 import android.os.IBinder
-import android.util.Log
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
@@ -143,7 +142,7 @@ object ForegroundService {
         screenShareActive = true
         apply(appContext, config, screenShareActive = true)
         withTimeoutOrNull(FOREGROUNDED_TIMEOUT_MS) { waiter.await() }
-            ?: Log.w(TAG, "Timed out waiting for the service to foreground with mediaProjection")
+            ?: FishjamLog.w(TAG, "Timed out waiting for the service to foreground with mediaProjection")
         if (foregrounded.compareAndSet(waiter, null)) {
             // Timed out or the service never signaled; clear the waiter.
         }
@@ -172,7 +171,7 @@ object ForegroundService {
         if (OsPermissions.query(context, permission) != PermissionStatus.Prompt) return
         val status = OsPermissions.request(context, permission)
         if (status != PermissionStatus.Granted) {
-            Log.w(TAG, "Notification permission was not granted, the notification will be hidden")
+            FishjamLog.w(TAG, "Notification permission was not granted, the notification will be hidden")
         }
     }
 
@@ -209,11 +208,11 @@ object ForegroundService {
                     context.startService(intent)
                 }
             if (component == null) {
-                Log.e(TAG, "${FishjamForegroundService::class.java.name} is not declared in AndroidManifest.xml")
+                FishjamLog.e(TAG, "${FishjamForegroundService::class.java.name} is not declared in AndroidManifest.xml")
                 completeForegrounded()
             }
         } catch (error: RuntimeException) {
-            Log.e(TAG, "Failed to start the foreground service", error)
+            FishjamLog.e(TAG, "Failed to start the foreground service", error)
             completeForegrounded()
         }
     }
@@ -295,12 +294,12 @@ class FishjamForegroundService : Service() {
             // and refuse camera or microphone when the app is already in the background.
             // A service that never reaches the foreground crashes the app, so retry without projection.
             val withoutProjection = types and ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION.inv()
-            Log.w(TAG, "Could not start with types $types, retrying with $withoutProjection", error)
+            FishjamLog.w(TAG, "Could not start with types $types, retrying with $withoutProjection", error)
             try {
                 startForeground(NOTIFICATION_ID, notification, withoutProjection)
                 ForegroundService.onServiceForegrounded()
             } catch (retryError: Exception) {
-                Log.e(TAG, "Could not start the foreground service, stopping it", retryError)
+                FishjamLog.e(TAG, "Could not start the foreground service, stopping it", retryError)
                 stopSelf()
             }
         }
@@ -344,7 +343,7 @@ class FishjamForegroundService : Service() {
         try {
             builder.setSmallIcon(statusBarIconId)
         } catch (error: Resources.NotFoundException) {
-            Log.w(TAG, "Status bar icon $statusBarIconId was not found, using the system icon", error)
+            FishjamLog.w(TAG, "Status bar icon $statusBarIconId was not found, using the system icon", error)
             builder.setSmallIcon(android.R.drawable.ic_dialog_info)
         }
         return builder.build()

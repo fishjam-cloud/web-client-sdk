@@ -15,7 +15,7 @@ struct VoIPCallView: View {
     @State private var isOnHold = false
     @State private var isMuted = false
     @State private var currentCallLabel = "—"
-    @State private var client = FishjamClient(fishjamId: FishjamConfig.fishjamId)
+    @State private var client = FishjamClient(fishjamId: FishjamConfig.fishjamId, debug: true)
     @State private var listenTask: Task<Void, Never>?
     @State private var eventTask: Task<Void, Never>?
     @State private var remoteJoinedCall = false
