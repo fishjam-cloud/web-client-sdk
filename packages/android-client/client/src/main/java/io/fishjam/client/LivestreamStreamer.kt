@@ -163,7 +163,7 @@ class LivestreamStreamer(
         if (debug) Log.d(STREAMER_TAG, message)
     }
 
-    private fun openSession(token: String): Session {
+    private suspend fun openSession(token: String): Session {
         val factory = client.peerConnectionFactory()
         val target = Session(token)
         val config =

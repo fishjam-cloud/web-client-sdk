@@ -8,7 +8,7 @@ private enum CameraSelection {
     case stopped
 }
 
-/// Owns the camera: start, stop, switch, its publish loop, and its error.
+/// Owns the camera: start, stop, switch, its source in the room, and its error.
 final class CameraController: ObservableObject {
     @Published private(set) var isOn = false
     @Published private(set) var currentCamera: CameraDevice?
@@ -16,7 +16,6 @@ final class CameraController: ObservableObject {
 
     private let host: DeviceHost
     private let epoch = DeviceEpoch()
-    private let publisher: TrackPublisher
     private var preferredCameraId: String?
     /// Set by `select` while the camera is off. A start that is already opening the camera switches to it.
     private var selectedWhileOffCameraId: String?
@@ -24,7 +23,6 @@ final class CameraController: ObservableObject {
 
     init(host: DeviceHost) {
         self.host = host
-        self.publisher = TrackPublisher(host: host)
     }
 
     func devices() -> [CameraDevice] {
@@ -91,12 +89,8 @@ final class CameraController: ObservableObject {
         let (generation, epochValue) = await MainActor.run { () -> (Int, Int) in
             (self.host.captureGeneration, self.epoch.advance())
         }
-        let trackIds = await MainActor.run { self.publisher.stopAndTakeTrackIds() }
+        await MainActor.run { self.host.muteLocalSource(sourceId: cameraSourceId) }
         await host.session.stopCamera(generation: generation)
-        for trackId in trackIds {
-            try await host.removePublishedTrack(trackId)
-            await MainActor.run { self.host.localTrackRemoved(trackId: trackId) }
-        }
         await MainActor.run {
             guard self.epoch.current() == epochValue else { return }
             self.runningTrack = nil
@@ -112,16 +106,6 @@ final class CameraController: ObservableObject {
         } else {
             try await start()
         }
-    }
-
-    /// Stops the camera when the room is left. The error is kept.
-    func reset() {
-        epoch.advance()
-        publisher.stopAndReportRemoved()
-        runningTrack = nil
-        host.setLocalCamera(nil)
-        isOn = false
-        currentCamera = nil
     }
 
     /// Used by `initializeDevices`. Asks for camera permission, then starts the camera.
@@ -188,7 +172,7 @@ final class CameraController: ObservableObject {
             await MainActor.run { self.deviceError = mapped }
             throw error
         }
-        let (track, selected) = await MainActor.run { () -> (VideoTrack?, String?) in
+        let (track, selected) = try await MainActor.run { () throws -> (VideoTrack?, String?) in
             guard self.isCurrentDevice(generation, epochValue) else { return (nil, nil) }
             let selected = self.takeSelectedWhileOff(opened: opened.device)
             self.isOn = true
@@ -197,12 +181,12 @@ final class CameraController: ObservableObject {
             self.runningTrack = opened.track
             self.host.setLocalCamera(opened.track)
             self.deviceError = nil
-            self.publisher.start(
+            try self.host.publishSource(
+                cameraSourceId,
                 track: opened.track,
                 kind: .video,
                 type: .camera,
-                generation: generation,
-                isCurrent: { self.isCurrentDevice(generation, epochValue) }
+                generation: generation
             )
             return (opened.track, selected)
         }

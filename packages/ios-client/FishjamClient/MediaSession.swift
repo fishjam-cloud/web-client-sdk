@@ -216,13 +216,12 @@ final class MediaSession: NSObject, RTCPeerConnectionDelegate {
         }
     }
 
-    func releaseLocalDevices(generation: Int) {
+    /// Closes the peer connection when the room is left. The camera and microphone keep running, and their
+    /// tracks stay in `media`, so the next connection sends them again. Screen share ends.
+    func closeConnection() {
         queue.async {
             guard !self.stopped else { return }
-            self.writeGeneration(generation)
             self.closePeerConnection()
-            self.stopCameraOnQueue()
-            self.stopMicrophoneOnQueue()
             self.stopScreenShareOnQueue()
         }
     }
@@ -260,7 +259,7 @@ final class MediaSession: NSObject, RTCPeerConnectionDelegate {
             _ = done.wait(timeout: .now() + 2)
         }
         if let track = localVideo {
-            stopSender(track)
+            detachSender(track)
             track.isEnabled = false
             removeLocalTrack(track)
         }
@@ -275,11 +274,19 @@ final class MediaSession: NSObject, RTCPeerConnectionDelegate {
 
     private func releaseMicrophoneTrackOnQueue() {
         if let track = localAudio {
-            stopSender(track)
+            detachSender(track)
             track.isEnabled = false
             removeLocalTrack(track)
         }
         localAudio = nil
+    }
+
+    /// Takes `track` off its sender and leaves the transceiver sendonly.
+    func detachSender(_ track: RTCMediaStreamTrack) {
+        guard let connection else { return }
+        for transceiver in connection.transceivers where transceiver.sender.track?.trackId == track.trackId {
+            transceiver.sender.track = nil
+        }
     }
 
     func stopSender(_ track: RTCMediaStreamTrack) {

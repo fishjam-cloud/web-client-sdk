@@ -17,7 +17,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
 import org.webrtc.Camera1Enumerator
@@ -63,10 +66,14 @@ internal class MediaSession(
 ) {
     private val appContext = context.applicationContext
     private val executor = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "fishjam-pc") }
+    private val peerDispatcher = executor.asCoroutineDispatcher()
     private val media = ConcurrentHashMap<String, MediaStreamTrack>()
-    private val senderByTrackId = ConcurrentHashMap<String, RtpSender>()
+
+    // Keeps the sender id, not the RtpSender. WebRTC disposes the senders it handed out each time
+    // `transceivers` is read, so the sender is looked up again by this id whenever it is needed.
+    private val senderIdByTrackId = ConcurrentHashMap<String, String>()
     private val receiverByTrackId = ConcurrentHashMap<String, RtpReceiver>()
-    private val fishjamIdByWebrtcId = ConcurrentHashMap<String, String>()
+    private val localTrackIds = LocalTrackIds()
     private val midToTrackId = ConcurrentHashMap<String, String>()
 
     private var factory: PeerConnectionFactory? = null
@@ -166,16 +173,24 @@ internal class MediaSession(
         }
     }
 
+    private fun senderFor(pc: PeerConnection, trackId: String): RtpSender? {
+        val id = senderIdByTrackId[trackId] ?: return null
+        return pc.transceivers.firstOrNull { it.sender.id() == id }?.sender
+    }
+
     private fun statsTarget(connection: PeerConnection, trackId: String?): StatsTarget? {
         if (trackId == null) return StatsTarget.Connection
-        senderByTrackId[trackId]?.let { return StatsTarget.Sender(it) }
+        senderFor(connection, trackId)?.let { return StatsTarget.Sender(it) }
         receiverByTrackId[trackId]?.let { return StatsTarget.Receiver(it) }
-        val track = media[trackId] ?: return null
-        val webrtcId = track.id()
-        connection.transceivers.firstOrNull { it.receiver.track()?.id() == webrtcId }?.let { transceiver ->
+        val webrtcId = localTrackIds.webrtcId(trackId) ?: media[trackId]?.id() ?: return null
+        connection.transceivers.firstOrNull { transceiver ->
+            runCatching { transceiver.receiver.track()?.id() }.getOrNull() == webrtcId
+        }?.let { transceiver ->
             return StatsTarget.Receiver(transceiver.receiver)
         }
-        connection.transceivers.firstOrNull { it.sender.track()?.id() == webrtcId }?.let { transceiver ->
+        connection.transceivers.firstOrNull { transceiver ->
+            runCatching { transceiver.sender.track()?.id() }.getOrNull() == webrtcId
+        }?.let { transceiver ->
             return StatsTarget.Sender(transceiver.sender)
         }
         // The track is on screen, but a fresh transceiver list did not carry it.
@@ -205,24 +220,25 @@ internal class MediaSession(
         return listedCameras(enumerator.deviceNames.toList()) { name -> enumerator.isFrontFacing(name) }
     }
 
-    fun startCamera(generation: Int, deviceId: String?, stillCurrent: () -> Boolean): OpenedCamera? = await {
-        if (generation != appliedGeneration || !stillCurrent()) {
-            null
-        } else {
-            startCameraOnThread(deviceId)
+    suspend fun startCamera(generation: Int, deviceId: String?, stillCurrent: () -> Boolean): OpenedCamera? =
+        onPeerThread {
+            if (generation != appliedGeneration || !stillCurrent()) {
+                null
+            } else {
+                startCameraOnThread(deviceId)
+            }
         }
-    }
 
     /**
      * Changes the open camera. The same [VideoTrack] stays on the sender.
      * A finished capture generation is ignored, including a switch error.
      */
-    fun switchCamera(generation: Int, deviceId: String) {
-        await {
-            if (generation != appliedGeneration) return@await
+    suspend fun switchCamera(generation: Int, deviceId: String) {
+        onPeerThread {
+            if (generation != appliedGeneration) return@onPeerThread
             val device = requireListedCamera(cameraDevices(), deviceId)
             val current = capturer ?: throw CameraNotFoundException()
-            if (currentCameraName == device.deviceId) return@await
+            if (currentCameraName == device.deviceId) return@onPeerThread
             val done = CountDownLatch(1)
             var failure: String? = null
             current.switchCamera(
@@ -239,14 +255,14 @@ internal class MediaSession(
                 device.deviceId
             )
             val finished = done.await(5, TimeUnit.SECONDS)
-            if (generation != appliedGeneration) return@await
+            if (generation != appliedGeneration) return@onPeerThread
             if (!finished) throw IllegalStateException("Camera switch timed out")
             failure?.let { message -> throw IllegalStateException(message) }
             currentCameraName = device.deviceId
         }
     }
 
-    fun startMicrophone(generation: Int, stillCurrent: () -> Boolean): AudioTrack? = await {
+    suspend fun startMicrophone(generation: Int, stillCurrent: () -> Boolean): AudioTrack? = onPeerThread {
         if (generation != appliedGeneration || !stillCurrent()) {
             null
         } else {
@@ -254,23 +270,23 @@ internal class MediaSession(
         }
     }
 
-    fun stopCamera(generation: Int) {
-        await {
+    suspend fun stopCamera(generation: Int) {
+        onPeerThread {
             if (generation == appliedGeneration) stopCameraOnThread()
         }
     }
 
-    fun stopMicrophone(generation: Int) {
-        await {
+    suspend fun stopMicrophone(generation: Int) {
+        onPeerThread {
             if (generation == appliedGeneration) stopMicrophoneOnThread()
         }
     }
 
-    fun startScreenCapture(
+    suspend fun startScreenCapture(
         generation: Int,
         mediaProjectionPermissionResultData: Intent,
         stillCurrent: () -> Boolean
-    ): VideoTrack? = await {
+    ): VideoTrack? = onPeerThread {
         if (generation != appliedGeneration || !stillCurrent()) {
             null
         } else {
@@ -278,28 +294,26 @@ internal class MediaSession(
         }
     }
 
-    fun stopScreenCapture(generation: Int) {
-        await {
+    suspend fun stopScreenCapture(generation: Int) {
+        onPeerThread {
             if (generation == appliedGeneration) stopScreenCaptureOnThread()
         }
     }
 
     /** Stops capture after the room generation has already moved on, as on leave. */
-    fun endScreenCapture() {
-        await { stopScreenCaptureOnThread() }
+    suspend fun endScreenCapture() {
+        onPeerThread { stopScreenCaptureOnThread() }
     }
 
-    fun releaseLocalDevices(generation: Int) {
-        await {
-            appliedGeneration = generation
-            closePeerConnection()
-            stopCameraOnThread()
-            stopMicrophoneOnThread()
-            stopScreenCaptureOnThread()
-        }
+    /**
+     * Closes the peer connection when the room is left. The camera and microphone keep running, and
+     * their tracks stay in [media], so the next connection sends them again.
+     */
+    fun closeConnection() {
+        executor.execute { closePeerConnection() }
     }
 
-    fun createCustomVideoTrack(): Pair<VideoSource, VideoTrack> = await {
+    suspend fun createCustomVideoTrack(): Pair<VideoSource, VideoTrack> = onPeerThread {
         val source = ensureFactory().createVideoSource(false)
         source.capturerObserver.onCapturerStarted(true)
         val track = ensureFactory().createVideoTrack(java.util.UUID.randomUUID().toString(), source)
@@ -308,20 +322,45 @@ internal class MediaSession(
         source to track
     }
 
+    /** Called when a custom track stops. Runs in order on the peer thread, and the caller does not wait. */
     fun unregisterCustomTrack(track: MediaStreamTrack) {
-        await {
+        executor.execute {
             customTracks.remove(track)
             forgetLocalTrack(track)
         }
     }
 
-    fun bind(trackId: String, track: MediaStreamTrack, generation: Int) {
-        await {
+    suspend fun bind(trackId: String, track: MediaStreamTrack, generation: Int) {
+        onPeerThread {
             val custom = customTracks.contains(track)
-            if (!custom && generation != appliedGeneration) return@await
-            if (!custom && track !== localVideo && track !== localAudio && track !== localScreen) return@await
+            if (!custom && generation != appliedGeneration) return@onPeerThread
+            if (!custom && track !== localVideo && track !== localAudio && track !== localScreen) return@onPeerThread
             media[trackId] = track
-            fishjamIdByWebrtcId[track.id()] = trackId
+            localTrackIds.remember(trackId, track.id())
+            onMediaChanged()
+        }
+    }
+
+    /**
+     * Puts [track] on the sender of [trackId] in place of the current media. The track id does not change.
+     * When the sender does not exist yet, the new media is used when it is added.
+     */
+    suspend fun replaceMedia(trackId: String, track: MediaStreamTrack) {
+        onPeerThread {
+            localTrackIds.forget(trackId)
+            media[trackId] = track
+            localTrackIds.remember(trackId, track.id())
+            connection?.let { pc -> senderFor(pc, trackId)?.setTrack(track, false) }
+            onMediaChanged()
+        }
+    }
+
+    /** Takes the media off the sender of [trackId]. The track stays in the room, muted. */
+    suspend fun muteMedia(trackId: String) {
+        onPeerThread {
+            media.remove(trackId)
+            localTrackIds.forget(trackId)
+            connection?.let { pc -> senderFor(pc, trackId)?.setTrack(null, false) }
             onMediaChanged()
         }
     }
@@ -345,26 +384,14 @@ internal class MediaSession(
         executor.shutdown()
     }
 
-    private fun <T> await(block: () -> T): T {
-        val result = arrayOfNulls<Any>(1)
-        val error = arrayOfNulls<Throwable>(1)
-        val done = CountDownLatch(1)
-        executor.execute {
-            try {
-                result[0] = block()
-            } catch (thrown: Throwable) {
-                error[0] = thrown
-            } finally {
-                done.countDown()
-            }
-        }
-        done.await()
-        error[0]?.let { throw it }
-        @Suppress("UNCHECKED_CAST")
-        return result[0] as T
-    }
+    /**
+     * Runs [block] on the peer thread and suspends the caller until it returns, so the calling thread
+     * is free meanwhile. It is not cancellable once queued: the work runs anyway, and a camera it opens
+     * must come back to the caller, or it would leak.
+     */
+    private suspend fun <T> onPeerThread(block: () -> T): T = withContext(NonCancellable + peerDispatcher) { block() }
 
-    internal fun peerConnectionFactory(): PeerConnectionFactory = await { ensureFactory() }
+    internal suspend fun peerConnectionFactory(): PeerConnectionFactory = onPeerThread { ensureFactory() }
 
     private fun ensureFactory(): PeerConnectionFactory {
         factory?.let { return it }
@@ -449,7 +476,7 @@ internal class MediaSession(
         val track = localVideo
         localVideo = null
         if (track != null) {
-            stopSender(track)
+            detachSender(track)
             runCatching { track.setEnabled(false) }
             forgetLocalTrack(track)
         }
@@ -464,7 +491,7 @@ internal class MediaSession(
         val track = localAudio
         localAudio = null
         if (track != null) {
-            stopSender(track)
+            detachSender(track)
             runCatching { track.setEnabled(false) }
             forgetLocalTrack(track)
             runCatching { track.dispose() }
@@ -574,17 +601,45 @@ internal class MediaSession(
         return screenCaptureSizeFor(metrics.widthPixels, metrics.heightPixels, SCREEN_CAPTURE_MAX_EDGE)
     }
 
+    /** Takes [track] off its sender and leaves the transceiver sendonly. */
+    private fun detachSender(track: MediaStreamTrack) {
+        val pc = connection ?: return
+        val webrtcId = webrtcIdFor(track)
+        pc.transceivers.filter { senderHolds(it.sender, track, webrtcId) }.forEach { transceiver ->
+            runCatching { transceiver.sender.setTrack(null, false) }
+        }
+    }
+
     private fun stopSender(track: MediaStreamTrack) {
         val pc = connection ?: return
-        val trackId = track.id()
-        pc.transceivers.filter { it.sender.track()?.id() == trackId }.forEach { transceiver ->
+        val webrtcId = webrtcIdFor(track)
+        pc.transceivers.filter { senderHolds(it.sender, track, webrtcId) }.forEach { transceiver ->
             runCatching { pc.removeTrack(transceiver.sender) }
         }
     }
 
     private fun forgetLocalTrack(track: MediaStreamTrack) {
-        media.entries.filter { it.value === track }.map { it.key }.forEach { id -> media.remove(id) }
-        fishjamIdByWebrtcId.remove(track.id())
+        media.entries.filter { it.value === track }.map { it.key }.forEach { id ->
+            media.remove(id)
+            localTrackIds.forget(id)
+        }
+    }
+
+    /** WebRTC id stored for [track], or null when this track was never registered. */
+    private fun webrtcIdFor(track: MediaStreamTrack): String? {
+        val trackId = media.entries.firstOrNull { it.value === track }?.key ?: return null
+        return localTrackIds.webrtcId(trackId)
+    }
+
+    /**
+     * True when [sender] still has [track]. Identity is checked first: [MediaStreamTrack.id] throws
+     * once the track is disposed, so a disposed track is matched without reading its id.
+     */
+    private fun senderHolds(sender: RtpSender, track: MediaStreamTrack?, webrtcId: String?): Boolean {
+        val senderTrack = sender.track() ?: return false
+        if (track != null && senderTrack === track) return true
+        val id = webrtcId ?: return false
+        return runCatching { senderTrack.id() }.getOrNull() == id
     }
 
     private fun openPeerConnection(servers: List<CoreIceServer>) {
@@ -629,12 +684,13 @@ internal class MediaSession(
             return
         }
         val encodings = sendEncodings.map(::rtpEncoding)
+        val webrtcId = localTrackIds.webrtcId(trackId) ?: track.id()
         val transceiver =
             pc.addTransceiver(
                 track,
                 RtpTransceiver.RtpTransceiverInit(
                     RtpTransceiver.RtpTransceiverDirection.SEND_ONLY,
-                    listOf(track.id()),
+                    listOf(webrtcId),
                     encodings
                 )
             )
@@ -642,15 +698,18 @@ internal class MediaSession(
             Log.e(TAG, "addSendonly: addTransceiver failed for track $trackId")
             return
         }
-        senderByTrackId[trackId] = transceiver.sender
+        senderIdByTrackId[trackId] = transceiver.sender.id()
         Log.i(TAG, "addSendonly: ${track.kind()} track $trackId, ${encodings.size} encodings")
     }
 
     private fun updateSendEncodings(trackId: String, sendEncodings: List<CoreSendEncoding>) {
         val pc = connection ?: return
         val track = media[trackId] ?: return
+        val webrtcId = localTrackIds.webrtcId(trackId) ?: track.id()
         val sender =
-            pc.transceivers.firstOrNull { it.sender.track()?.id() == track.id() }?.sender ?: return
+            senderFor(pc, trackId)
+                ?: pc.transceivers.firstOrNull { senderHolds(it.sender, track, webrtcId) }?.sender
+                ?: return
         val params = sender.parameters
         val current = params.encodings
         if (current.isEmpty()) {
@@ -684,12 +743,16 @@ internal class MediaSession(
     private fun removeSend(trackId: String) {
         val pc = connection ?: return
         val track = media.remove(trackId)
-        if (track == null) return
-        fishjamIdByWebrtcId.remove(track.id())
-        senderByTrackId.remove(trackId)
-        pc.transceivers.firstOrNull { it.sender.track()?.id() == track.id() }?.let { transceiver ->
-            pc.removeTrack(transceiver.sender)
-        }
+        val webrtcId = localTrackIds.forget(trackId)
+        // The media can already be gone, for example when the app stopped a custom track first.
+        // The sender must still leave the connection, or the next offer keeps sending the track.
+        val sender =
+            senderFor(pc, trackId)
+                ?: webrtcId?.let { id ->
+                    pc.transceivers.firstOrNull { senderHolds(it.sender, track, id) }?.sender
+                }
+        senderIdByTrackId.remove(trackId)
+        sender?.let { pc.removeTrack(it) }
         onMediaChanged()
     }
 
@@ -729,8 +792,12 @@ internal class MediaSession(
                         val mids = HashMap<String, String>()
                         pc.transceivers.forEach { transceiver ->
                             val mid = transceiver.mid ?: return@forEach
-                            val webrtcId = transceiver.sender.track()?.id() ?: return@forEach
-                            val trackId = fishjamIdByWebrtcId[webrtcId] ?: return@forEach
+                            val senderTrack = transceiver.sender.track() ?: return@forEach
+                            val webrtcId = runCatching { senderTrack.id() }.getOrNull()
+                            val trackId =
+                                webrtcId?.let { localTrackIds.fishjamId(it) }
+                                    ?: media.entries.firstOrNull { it.value === senderTrack }?.key
+                                    ?: return@forEach
                             mids[mid] = trackId
                         }
                         core()?.setLocalDescriptionResult(mids)
@@ -780,6 +847,10 @@ internal class MediaSession(
     private val pendingRemote = ConcurrentHashMap<String, MediaStreamTrack>()
     private val pendingReceiver = ConcurrentHashMap<String, RtpReceiver>()
 
+    // The track and receiver from onTrack, by mid. WebRTC disposes the ones read from
+    // `transceivers` on the next read, which removes the track's video sinks.
+    private val remoteByMid = ConcurrentHashMap<String, Pair<MediaStreamTrack, RtpReceiver>>()
+
     private fun addRemoteCandidate(candidate: CoreEvent.AddIceCandidate) {
         val pc = connection ?: return
         pc.addIceCandidate(IceCandidate(candidate.sdpMid, candidate.sdpMLineIndex, candidate.candidate))
@@ -791,14 +862,15 @@ internal class MediaSession(
         connection = null
         // Local tracks stay. A reconnect closes this connection and opens
         // another, and the new one still sends those tracks.
-        val localIds = fishjamIdByWebrtcId.values.toSet()
+        val localIds = localTrackIds.fishjamIds()
         media.keys.toList().forEach { trackId ->
             if (trackId !in localIds) media.remove(trackId)
         }
         midToTrackId.clear()
         pendingRemote.clear()
         pendingReceiver.clear()
-        senderByTrackId.clear()
+        remoteByMid.clear()
+        senderIdByTrackId.clear()
         receiverByTrackId.clear()
         onMediaChanged()
         dataChannels?.reset()
@@ -808,10 +880,10 @@ internal class MediaSession(
     /**
      * The same receive transceiver is reused when a peer leaves and comes
      * back, and [PeerConnection.Observer.onTrack] does not run again. The
-     * receiver's track is still the one carrying the new camera.
+     * track saved from the first onTrack for that mid still carries the new camera.
      */
     private fun attachRemoteReceivers(pc: PeerConnection) {
-        val localIds = fishjamIdByWebrtcId.values.toSet()
+        val localIds = localTrackIds.fishjamIds()
         pc.transceivers.forEach { transceiver ->
             val direction = transceiver.direction
             if (
@@ -823,8 +895,8 @@ internal class MediaSession(
             val mid = transceiver.mid ?: return@forEach
             val trackId = midToTrackId[mid] ?: return@forEach
             if (trackId in localIds) return@forEach
-            val track = transceiver.receiver.track() ?: return@forEach
-            rememberRemote(trackId, track, transceiver.receiver)
+            val (track, receiver) = remoteByMid[mid] ?: return@forEach
+            rememberRemote(trackId, track, receiver)
         }
     }
 
@@ -863,6 +935,7 @@ internal class MediaSession(
                 val receiver = transceiver.receiver
                 executor.execute {
                     val trackId = midToTrackId[mid]
+                    remoteByMid[mid] = track to receiver
                     if (trackId == null) {
                         pendingRemote[mid] = track
                         pendingReceiver[mid] = receiver

@@ -86,6 +86,12 @@ sealed class FishjamEvent {
     /** The camera was switched to another device. The track id stays. */
     data class LocalTrackReplaced(val trackId: String) : FishjamEvent()
 
+    /** The camera or microphone was turned off. The track stays in the room, paused. */
+    data class LocalTrackMuted(val trackId: String) : FishjamEvent()
+
+    /** The camera or microphone was turned on again. The same track id carries the new media. */
+    data class LocalTrackUnmuted(val trackId: String) : FishjamEvent()
+
     data class LocalTrackBandwidthSet(val trackId: String, val limit: BandwidthLimit) : FishjamEvent()
 
     data class LocalTrackEncodingBandwidthSet(
