@@ -1,0 +1,147 @@
+# Releasing the native SDKs
+
+One GitHub release of this repo publishes the npm packages and, when their versions are new, the native SDKs. This document is only the native SDKs. The native jobs are in `.github/workflows/release-native.yaml`. The npm jobs stay in `.github/workflows/release.yaml`.
+
+The native jobs build the artifacts. You bump two versions and publish the GitHub release.
+
+- **Android** → Maven Central, `io.fishjam:client` and `io.fishjam:client-voip`.
+- **iOS** → Swift Package Manager, [fishjam-cloud/ios-client](https://github.com/fishjam-cloud/ios-client), product `FishjamClient`.
+
+Android still depends on Fishjam's WebRTC build from JitPack (`com.github.fishjam-cloud:webrtc`). iOS depends on the Swift package at `https://github.com/fishjam-cloud/webrtc`. Those are released from that repo. See its [`RELEASING.md`](https://github.com/fishjam-cloud/webrtc/blob/master/RELEASING.md).
+
+## Versioning
+
+`MAJOR.MINOR.PATCH`, for example `0.31.0`.
+
+- The Android version is `packages/android-client/package.json`.
+- The iOS version is `packages/ios-client/package.json`.
+- Keep those two versions equal. The JavaScript packages in this repo have their own versions and can be ahead.
+- The iOS git tag is that version with no `v` prefix. Swift Package Manager resolves `0.31.0`. A tag like `v124.0.2.4` is not a version it can resolve.
+- Publishing a GitHub release whose native version is already on Maven Central, or already tagged on `fishjam-cloud/ios-client`, skips that job. A later JavaScript release does not publish the same native version again.
+
+## Before a release
+
+Check the WebRTC pins. They are independent of the native version, and they are not the same build today:
+
+- Android: `webrtc` in `packages/android-client/gradle/libs.versions.toml` (`v124.0.2.3`).
+- iOS: `revision` in `packages/ios-client/project.yml` (commit `60a24e02ee64a5ef465fc3b6017e633140473a8d`, tag `v124.0.2.4`). `scripts/stage-spm.sh` copies that revision into the published `Package.swift`.
+
+Change a pin only when you mean to ship that WebRTC build. The iOS tag `v124.0.2.4` stays a commit pin. Swift Package Manager cannot read it as a version.
+
+## Secrets
+
+Repository secrets on `fishjam-cloud/web-client-sdk`. The npm jobs do not read them.
+
+| Secret | Value |
+|---|---|
+| `ANDROID_MAVEN_CENTRAL_USERNAME` | Central Portal token username |
+| `ANDROID_MAVEN_CENTRAL_PASSWORD` | Central Portal token password |
+| `ANDROID_MAVEN_SIGNING_KEY` | ASCII-armored GPG private key |
+| `ANDROID_MAVEN_SIGNING_PASSWORD` | passphrase for that key |
+| `IOS_CLIENT_GITHUB_TOKEN` | token with contents write on `fishjam-cloud/ios-client` only |
+
+The namespace `io.fishjam` must be verified on the Swmansion organization in the Central Portal. `ANDROID_MAVEN_PUBLISHING_TYPE=automatic` in the workflow releases the deployment after upload. A local `./gradlew uploadStagingToCentral` leaves the deployment for a manual release unless that variable is set.
+
+## Release steps
+
+### 1. Bump the native versions
+
+Set the same version in both files:
+
+- `packages/android-client/package.json`
+- `packages/ios-client/package.json`
+
+Commit that on the branch you will release. The jobs read those files from the released commit. They do not read the GitHub release tag.
+
+### 2. Publish the GitHub release
+
+Publish a release of this repo. That is the same action that publishes the npm packages. `.github/workflows/release-native.yaml` starts with it:
+
+- `publish-android-client` on `ubuntu-latest` (90 minutes).
+- `publish-ios-client` on `macos-latest` (90 minutes).
+
+To run those two jobs from a branch before this file is on `main`, tag that commit and push the tag. The tag name is `native-test-1`, then `native-test-2`, and so on. The npm workflow does not run for that tag. The jobs still publish the real version from the two `package.json` files.
+
+```bash
+git tag native-test-1
+git push origin native-test-1
+```
+
+The run shows up under Actions as "Publish native SDKs" for that tag. The Run workflow button lists this file after it is on `main`.
+
+A prerelease of this repo still runs these jobs. If the native `package.json` version is unchanged, they skip. If you bumped it, they publish that version.
+
+`fishjam-cloud/ios-client` can be empty. The iOS job creates `main`, the version tag, and the GitHub release. Do not push a hand-made copy of that repo as the release. The job builds a new `FishjamCore.xcframework`, and the checksum in `Package.swift` has to be the checksum of the zip on that release.
+
+### 3. What CI does
+
+**Android**
+
+1. Skip if `https://repo1.maven.org/maven2/io/fishjam/client/<version>/client-<version>.pom` already returns 200.
+2. Build `libfishjam_core.so` for `arm64-v8a` and `x86_64`, and the generated Kotlin, as part of the release AARs.
+3. Sign and upload `io.fishjam:client` and `io.fishjam:client-voip`.
+4. Ask the Central Portal to release them.
+
+**iOS**
+
+1. Skip if git tag `<version>` already exists on `fishjam-cloud/ios-client`.
+2. Run `packages/ios-client/scripts/build-core.sh` (device and arm64 simulator static libraries, generated Swift, `FishjamCore.xcframework`).
+3. Run `packages/ios-client/scripts/stage-spm.sh`. That zips the xcframework, writes `Package.swift` with the zip URL and checksum, and copies `README.md`, `FishjamClient/` (including `Generated/`), `FishjamIosLog/`, and `BroadcastExtension/`.
+4. Commit that tree to `main`, tag `<version>`, and attach `FishjamCore.xcframework.zip` to the GitHub release.
+
+The zip name is `FishjamCore.xcframework.zip`. The URL in `Package.swift` is:
+
+```text
+https://github.com/fishjam-cloud/ios-client/releases/download/<version>/FishjamCore.xcframework.zip
+```
+
+## Smoke test
+
+Wait until both jobs are green. Maven Central can take a few minutes after the portal says the deployment is published.
+
+**Android**
+
+```bash
+curl -sS -o /dev/null -w "%{http_code}\n" \
+  https://repo1.maven.org/maven2/io/fishjam/client/0.31.0/client-0.31.0.pom
+curl -sS -o /dev/null -w "%{http_code}\n" \
+  https://repo1.maven.org/maven2/io/fishjam/client-voip/0.31.0/client-voip-0.31.0.pom
+```
+
+Both must print `200`. Replace `0.31.0` with the version you released. An app still needs the JitPack repository to resolve `com.github.fishjam-cloud:webrtc`.
+
+**iOS**
+
+```bash
+VERSION=0.31.0
+gh release view "$VERSION" --repo fishjam-cloud/ios-client
+curl -sSL -o /tmp/FishjamCore.xcframework.zip \
+  "https://github.com/fishjam-cloud/ios-client/releases/download/${VERSION}/FishjamCore.xcframework.zip"
+shasum -a 256 /tmp/FishjamCore.xcframework.zip
+```
+
+The checksum must equal the `checksum` in `Package.swift` on tag `$VERSION`. In Xcode: File → Add Package Dependencies…, paste `https://github.com/fishjam-cloud/ios-client`, rule Up to Next Major from that version, and add the `FishjamClient` product to an app target.
+
+## Manual fallback
+
+Use this when the workflow failed after the GitHub release of this repo, and the version is not already published. Re-run the failed job from the Actions tab when the failure was transient. The steps below are the same commands the jobs run.
+
+**Android**, from `packages/android-client`, with the four `ANDROID_MAVEN_*` variables set:
+
+```bash
+export ANDROID_MAVEN_PUBLISHING_TYPE=automatic
+./gradlew uploadStagingToCentral --console=plain
+```
+
+**iOS**, from the repo root, on a Mac with the iOS Rust targets installed:
+
+```bash
+packages/ios-client/scripts/build-core.sh
+packages/ios-client/scripts/stage-spm.sh /tmp/fishjam-spm /tmp/FishjamCore.xcframework.zip 0.31.0
+```
+
+`stage-spm.sh` prints the checksum. Commit `/tmp/fishjam-spm` to `fishjam-cloud/ios-client` `main`, tag that commit with the version, push the tag, and attach `/tmp/FishjamCore.xcframework.zip` to the release under that exact file name.
+
+## Rollback
+
+Ship the next patch version. Do not delete the Maven Central version or the iOS tag. Both are cached by version, and removing one leaves apps that already resolved it unable to build.
