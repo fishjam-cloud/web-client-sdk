@@ -24,6 +24,8 @@ targets:
     platform: iOS
     sources:
       - FishjamClient
+      - path: FishjamIosLog
+        headerVisibility: project
     dependencies:
       - framework: Core/FishjamCore.xcframework
         embed: false
@@ -36,6 +38,7 @@ targets:
       GENERATE_INFOPLIST_FILE: YES
       PRODUCT_BUNDLE_IDENTIFIER: io.fishjam.FishjamClient
       ENABLE_TESTABILITY: YES
+      HEADER_SEARCH_PATHS: "$(SRCROOT)/FishjamIosLog/include"
   FishjamClientTests:
     type: bundle.unit-test
     platform: iOS
