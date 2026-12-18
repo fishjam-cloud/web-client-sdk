@@ -20,45 +20,57 @@ export type LivestreamCallbacks = {
   onConnectionStateChange?: (pc: RTCPeerConnection) => void;
 };
 
-export async function receiveLivestream(url: string, token?: string, callbacks?: LivestreamCallbacks) {
+async function negotiate(protocol: 'WHIP' | 'WHEP', start: () => Promise<void>) {
+  try {
+    await start();
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message.includes('401')) throw LivestreamError.UNAUTHORIZED;
+      if (error.message.includes('404')) throw LivestreamError.STREAM_NOT_FOUND;
+      if (protocol === 'WHIP' && error.message.includes('409')) throw LivestreamError.STREAMER_ALREADY_CONNECTED;
+    }
+    throw LivestreamError.UNKNOWN_ERROR;
+  }
+}
+
+export async function receiveLivestream(
+  url: string,
+  token?: string,
+  callbacks?: LivestreamCallbacks,
+): Promise<ReceiveLivestreamResult> {
   // `receiveOnly` is non-standard: React Native plays this connection's audio as media
   // instead of as a call. Browsers ignore unknown configuration keys.
   const pc = new RTCPeerConnection({ bundlePolicy: 'max-bundle', receiveOnly: true } as RTCConfiguration);
 
-  pc.addTransceiver('video', { direction: 'recvonly' });
-  pc.addTransceiver('audio', { direction: 'recvonly' });
-  pc.onconnectionstatechange = (_ev) => callbacks?.onConnectionStateChange?.(pc);
+  try {
+    pc.addTransceiver('video', { direction: 'recvonly' });
+    pc.addTransceiver('audio', { direction: 'recvonly' });
+    pc.onconnectionstatechange = (_ev) => callbacks?.onConnectionStateChange?.(pc);
 
-  const { WHEPClient } = await import('@binbat/whip-whep/whep');
-  const whep = new WHEPClient();
+    const { WHEPClient } = await import('@binbat/whip-whep/whep');
+    const whep = new WHEPClient();
 
-  return new Promise<ReceiveLivestreamResult>((resolve, reject) => {
-    pc.ontrack = (event) => {
-      const stream = event.streams[0];
-      if (stream) {
-        resolve({
-          getStatistics: () => pc.getStats(),
-          stream,
-          stop: async () => {
-            await whep.stop();
-            callbacks?.onConnectionStateChange?.(pc);
-          },
-        });
-      }
-    };
-
-    whep.view(pc, url, token).catch((e) => {
-      if (e instanceof Error) {
-        let error = LivestreamError.UNKNOWN_ERROR;
-        if (e.message.includes('401')) {
-          error = LivestreamError.UNAUTHORIZED;
-        } else if (e.message.includes('404')) {
-          error = LivestreamError.STREAM_NOT_FOUND;
-        }
-        reject(error);
-      }
+    const firstStream = new Promise<MediaStream>((resolve) => {
+      pc.ontrack = (event) => {
+        const stream = event.streams[0];
+        if (stream) resolve(stream);
+      };
     });
-  });
+
+    // A track can arrive before WHEP negotiation finishes.
+    const [stream] = await Promise.all([firstStream, negotiate('WHEP', () => whep.view(pc, url, token))]);
+    return {
+      getStatistics: () => pc.getStats(),
+      stream,
+      stop: async () => {
+        await whep.stop();
+        callbacks?.onConnectionStateChange?.(pc);
+      },
+    };
+  } catch (error) {
+    pc.close();
+    throw error;
+  }
 }
 
 export async function publishLivestream(
@@ -68,36 +80,33 @@ export async function publishLivestream(
   callbacks?: LivestreamCallbacks,
 ): Promise<PublishLivestreamResult> {
   const pc = new RTCPeerConnection({ bundlePolicy: 'max-bundle' });
-  pc.onconnectionstatechange = (_ev) => callbacks?.onConnectionStateChange?.(pc);
 
-  const video = stream.getVideoTracks().at(0);
-  const audio = stream.getAudioTracks().at(0);
-
-  if (!video && !audio) {
-    throw Error('To publish a livestream with WHIP, you need to supply at least one video or audio track.');
-  }
-
-  if (video) pc.addTransceiver(video, { direction: 'sendonly' });
-  if (audio) pc.addTransceiver(audio, { direction: 'sendonly' });
-
-  const { WHIPClient } = await import('@binbat/whip-whep/whip');
-  const whip = new WHIPClient();
   try {
-    await whip.publish(pc, url, token);
-  } catch (e) {
-    if (e instanceof Error) {
-      if (e.message.includes('401')) throw LivestreamError.UNAUTHORIZED;
-      if (e.message.includes('404')) throw LivestreamError.STREAM_NOT_FOUND;
-      if (e.message.includes('409')) throw LivestreamError.STREAMER_ALREADY_CONNECTED;
-    }
-    throw LivestreamError.UNKNOWN_ERROR;
-  }
+    pc.onconnectionstatechange = (_ev) => callbacks?.onConnectionStateChange?.(pc);
 
-  return {
-    getStatistics: () => pc.getStats(),
-    stopPublishing: async () => {
-      await whip.stop();
-      callbacks?.onConnectionStateChange?.(pc);
-    },
-  };
+    const video = stream.getVideoTracks().at(0);
+    const audio = stream.getAudioTracks().at(0);
+
+    if (!video && !audio) {
+      throw Error('To publish a livestream with WHIP, you need to supply at least one video or audio track.');
+    }
+
+    if (video) pc.addTransceiver(video, { direction: 'sendonly' });
+    if (audio) pc.addTransceiver(audio, { direction: 'sendonly' });
+
+    const { WHIPClient } = await import('@binbat/whip-whep/whip');
+    const whip = new WHIPClient();
+    await negotiate('WHIP', () => whip.publish(pc, url, token));
+
+    return {
+      getStatistics: () => pc.getStats(),
+      stopPublishing: async () => {
+        await whip.stop();
+        callbacks?.onConnectionStateChange?.(pc);
+      },
+    };
+  } catch (error) {
+    pc.close();
+    throw error;
+  }
 }
