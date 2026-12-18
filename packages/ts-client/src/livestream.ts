@@ -21,7 +21,7 @@ export type LivestreamCallbacks = {
 };
 
 export async function receiveLivestream(url: string, token?: string, callbacks?: LivestreamCallbacks) {
-  // `receiveOnly` is non-standard: React Native on Android plays this connection's audio as media
+  // `receiveOnly` is non-standard: React Native plays this connection's audio as media
   // instead of as a call. Browsers ignore unknown configuration keys.
   const pc = new RTCPeerConnection({ bundlePolicy: 'max-bundle', receiveOnly: true } as RTCConfiguration);
 
