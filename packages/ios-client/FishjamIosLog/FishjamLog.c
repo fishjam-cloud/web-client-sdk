@@ -1,5 +1,6 @@
+#include "fishjam_ios_log.h"
+
 #include <os/log.h>
-#include <stdint.h>
 #include <stdio.h>
 
 // Called from fishjam-core. The server's deprecated or unsupported warning

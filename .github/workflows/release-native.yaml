@@ -1,0 +1,175 @@
+name: Publish native SDKs
+on:
+  release:
+    types: [published]
+  push:
+    tags:
+      - "native-test-*"
+jobs:
+  # Version comes from packages/android-client/package.json. A release whose version is already
+  # on Maven Central is skipped, so a later JavaScript release does not publish it again.
+  # Secrets: ANDROID_MAVEN_CENTRAL_USERNAME, ANDROID_MAVEN_CENTRAL_PASSWORD,
+  # ANDROID_MAVEN_SIGNING_KEY, ANDROID_MAVEN_SIGNING_PASSWORD.
+  publish-android-client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Skip when this version is already on Maven Central
+        id: published
+        run: |
+          VERSION=$(node -p "require('./packages/android-client/package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          URL="https://repo1.maven.org/maven2/io/fishjam/client/${VERSION}/client-${VERSION}.pom"
+          CODE=$(curl -sS -o /dev/null -w "%{http_code}" "$URL" || true)
+          if [ "$CODE" = "200" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "io.fishjam:client:${VERSION} is already on Maven Central, skipping."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.published.outputs.exists == 'false'
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Use corepack
+        if: steps.published.outputs.exists == 'false'
+        run: corepack enable
+
+      - name: Install dependencies
+        if: steps.published.outputs.exists == 'false'
+        run: yarn --immutable
+
+      - name: Use Java 17
+        if: steps.published.outputs.exists == 'false'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Use Gradle
+        if: steps.published.outputs.exists == 'false'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Rust Android targets
+        if: steps.published.outputs.exists == 'false'
+        run: rustup target add aarch64-linux-android x86_64-linux-android
+
+      - name: Install cargo-ndk
+        if: steps.published.outputs.exists == 'false'
+        run: cargo install cargo-ndk --version 4.1.2 --locked
+
+      - name: Publish to Maven Central
+        if: steps.published.outputs.exists == 'false'
+        working-directory: packages/android-client
+        env:
+          ANDROID_MAVEN_CENTRAL_USERNAME: ${{ secrets.ANDROID_MAVEN_CENTRAL_USERNAME }}
+          ANDROID_MAVEN_CENTRAL_PASSWORD: ${{ secrets.ANDROID_MAVEN_CENTRAL_PASSWORD }}
+          ANDROID_MAVEN_SIGNING_KEY: ${{ secrets.ANDROID_MAVEN_SIGNING_KEY }}
+          ANDROID_MAVEN_SIGNING_PASSWORD: ${{ secrets.ANDROID_MAVEN_SIGNING_PASSWORD }}
+          ANDROID_MAVEN_PUBLISHING_TYPE: automatic
+        run: |
+          if [ -z "${ANDROID_HOME:-}" ] && [ -n "${ANDROID_SDK_ROOT:-}" ]; then
+            export ANDROID_HOME="$ANDROID_SDK_ROOT"
+          fi
+          ./gradlew uploadStagingToCentral --console=plain
+
+  # Version comes from packages/ios-client/package.json. A tag that already exists on
+  # fishjam-cloud/ios-client is skipped. IOS_CLIENT_GITHUB_TOKEN needs contents write on that repo.
+  publish-ios-client:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Skip when this version is already tagged
+        id: published
+        run: |
+          VERSION=$(node -p "require('./packages/ios-client/package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags https://github.com/fishjam-cloud/ios-client.git "refs/tags/${VERSION}" >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "fishjam-cloud/ios-client tag ${VERSION} already exists, skipping."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.published.outputs.exists == 'false'
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Use corepack
+        if: steps.published.outputs.exists == 'false'
+        run: corepack enable
+
+      - name: Install dependencies
+        if: steps.published.outputs.exists == 'false'
+        run: yarn --immutable
+
+      - name: Use latest Xcode
+        if: steps.published.outputs.exists == 'false'
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Install Rust iOS targets
+        if: steps.published.outputs.exists == 'false'
+        run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+
+      - name: Build the core xcframework
+        if: steps.published.outputs.exists == 'false'
+        run: packages/ios-client/scripts/build-core.sh
+
+      - name: Publish the Swift package
+        if: steps.published.outputs.exists == 'false'
+        env:
+          IOS_CLIENT_GITHUB_TOKEN: ${{ secrets.IOS_CLIENT_GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.IOS_CLIENT_GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.published.outputs.version }}"
+          STAGED="$RUNNER_TEMP/spm"
+          ZIP="$RUNNER_TEMP/FishjamCore.xcframework.zip"
+          REPO="$RUNNER_TEMP/ios-client"
+          packages/ios-client/scripts/stage-spm.sh "$STAGED" "$ZIP" "$VERSION"
+
+          git clone --quiet https://github.com/fishjam-cloud/ios-client.git "$REPO"
+          cd "$REPO"
+          git remote set-url origin "https://x-access-token:${IOS_CLIENT_GITHUB_TOKEN}@github.com/fishjam-cloud/ios-client.git"
+          if git rev-parse --verify HEAD >/dev/null 2>&1; then
+            BRANCH=$(git branch --show-current)
+          else
+            BRANCH=main
+            git checkout -B main
+          fi
+          rsync -a --delete --exclude '.git' "$STAGED/" "$REPO/"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Package files already match this build."
+          else
+            git commit -m "Release ${VERSION}."
+            git push -u origin "$BRANCH"
+          fi
+          git tag "$VERSION"
+          git push origin "$VERSION"
+          gh release create "$VERSION" \
+            --repo fishjam-cloud/ios-client \
+            --title "$VERSION" \
+            --notes "FishjamClient ${VERSION}" \
+            "$ZIP"
