@@ -61,6 +61,13 @@ android {
     buildFeatures {
         compose = true
     }
+
+    publishing {
+        singleVariant("release") {
+            withSourcesJar()
+            withJavadocJar()
+        }
+    }
 }
 
 kotlin {
@@ -156,7 +163,12 @@ tasks.configureEach {
     if (name.startsWith("compile") && name.contains("Kotlin") || name.startsWith("runKtlint")) {
         dependsOn(generateUniffiBindings)
     }
+    if (name == "sourceReleaseJar") {
+        dependsOn(generateUniffiBindings)
+    }
 }
+
+apply(from = projectDir.parentFile.resolve("gradle/publish-maven.gradle.kts"))
 
 fun localProperty(name: String): String? {
     val propertiesFile = rootProject.file("local.properties")
