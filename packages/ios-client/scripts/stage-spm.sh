@@ -20,10 +20,10 @@ fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SDK_ROOT="$(cd "$ROOT/../.." && pwd)"
 XC="$ROOT/Core/FishjamCore.xcframework"
-REVISION="$(awk '/^[[:space:]]*revision:/ { print $2; exit }' "$ROOT/project.yml")"
+WEBRTC_VERSION="$(awk '/^[[:space:]]*exactVersion:/ { print $2; exit }' "$ROOT/project.yml")"
 
-if [[ -z "$REVISION" ]]; then
-  echo "project.yml has no webrtc revision" >&2
+if [[ -z "$WEBRTC_VERSION" ]]; then
+  echo "project.yml has no webrtc exactVersion" >&2
   exit 1
 fi
 if [[ ! -d "$XC" ]]; then
@@ -70,11 +70,8 @@ let package = Package(
         .library(name: "FishjamClient", targets: ["FishjamClient"])
     ],
     dependencies: [
-        // Tag v124.0.2.4. SPM cannot use that four-part tag as a version, so this is the tag's commit.
-        .package(
-            url: "https://github.com/fishjam-cloud/webrtc",
-            revision: "$REVISION"
-        )
+        // Same commit as git tag v124.0.2.4. v${WEBRTC_VERSION} is the version Swift Package Manager can resolve.
+        .package(url: "https://github.com/fishjam-cloud/webrtc", exact: "${WEBRTC_VERSION}")
     ],
     targets: [
         .target(

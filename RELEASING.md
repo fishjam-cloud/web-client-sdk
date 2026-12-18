@@ -16,7 +16,7 @@ Android still depends on Fishjam's WebRTC build from JitPack (`com.github.fishja
 - The Android version is `packages/android-client/package.json`.
 - The iOS version is `packages/ios-client/package.json`.
 - Keep those two versions equal. The JavaScript packages in this repo have their own versions and can be ahead.
-- The iOS git tag is that version with no `v` prefix. Swift Package Manager resolves `0.31.0`. A tag like `v124.0.2.4` is not a version it can resolve.
+- The iOS git tag is that version with no `v` prefix. Swift Package Manager resolves `0.31.0`.
 - Publishing a GitHub release whose native version is already on Maven Central, or already tagged on `fishjam-cloud/ios-client`, skips that job. A later JavaScript release does not publish the same native version again.
 
 ## Before a release
@@ -24,9 +24,9 @@ Android still depends on Fishjam's WebRTC build from JitPack (`com.github.fishja
 Check the WebRTC pins. They are independent of the native version, and they are not the same build today:
 
 - Android: `webrtc` in `packages/android-client/gradle/libs.versions.toml` (`v124.0.2.3`).
-- iOS: `revision` in `packages/ios-client/project.yml` (commit `60a24e02ee64a5ef465fc3b6017e633140473a8d`, tag `v124.0.2.4`). `scripts/stage-spm.sh` copies that revision into the published `Package.swift`.
+- iOS: `exactVersion` in `packages/ios-client/project.yml` (`124.0.2-4`). That version tag is the same commit as git tag `v124.0.2.4`. `scripts/stage-spm.sh` copies the exact version into the published `Package.swift`.
 
-Change a pin only when you mean to ship that WebRTC build. The iOS tag `v124.0.2.4` stays a commit pin. Swift Package Manager cannot read it as a version.
+Change a pin only when you mean to ship that WebRTC build. `v124.0.2.4` has four numbers, so Swift Package Manager does not treat it as a version. The published package depends on exact `124.0.2-4` instead. A commit pin would stop apps from adding this package by version.
 
 ## Secrets
 

@@ -16,8 +16,9 @@ settings:
 packages:
   FishjamWebRTC:
     url: https://github.com/fishjam-cloud/webrtc
-    # Pinned to the commit of tag v124.0.2.4. SPM cannot read the four-part tag as a version.
-    revision: 60a24e02ee64a5ef465fc3b6017e633140473a8d
+    # Same commit as git tag v124.0.2.4. The four-part tag is not a version
+    # Swift Package Manager can resolve, so the version tag is v124.0.2-4.
+    exactVersion: 124.0.2-4
 targets:
   FishjamClient:
     type: framework
