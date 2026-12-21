@@ -5,7 +5,7 @@ One GitHub release of this repo publishes the npm packages and, when their versi
 The native jobs build the artifacts. You bump two versions and publish the GitHub release.
 
 - **Android** → Maven Central, `io.fishjam:client` and `io.fishjam:client-voip`.
-- **iOS** → Swift Package Manager, [fishjam-cloud/ios-client](https://github.com/fishjam-cloud/ios-client), product `FishjamClient`.
+- **iOS** → Swift Package Manager, [fishjam-cloud/fishjam-ios-client](https://github.com/fishjam-cloud/fishjam-ios-client), product `FishjamClient`.
 
 Android still depends on Fishjam's WebRTC build from JitPack (`com.github.fishjam-cloud:webrtc`). iOS depends on the Swift package at `https://github.com/fishjam-cloud/webrtc`. Those are released from that repo. See its [`RELEASING.md`](https://github.com/fishjam-cloud/webrtc/blob/master/RELEASING.md).
 
@@ -17,7 +17,7 @@ Android still depends on Fishjam's WebRTC build from JitPack (`com.github.fishja
 - The iOS version is `packages/ios-client/package.json`.
 - Keep those two versions equal. The JavaScript packages in this repo have their own versions and can be ahead.
 - The iOS git tag is that version with no `v` prefix. Swift Package Manager resolves `0.31.0`.
-- Publishing a GitHub release whose native version is already on Maven Central, or already tagged on `fishjam-cloud/ios-client`, skips that job. A later JavaScript release does not publish the same native version again.
+- Publishing a GitHub release whose native version is already on Maven Central, or already tagged on `fishjam-cloud/fishjam-ios-client`, skips that job. A later JavaScript release does not publish the same native version again.
 
 ## Before a release
 
@@ -38,7 +38,7 @@ Repository secrets on `fishjam-cloud/web-client-sdk`. The npm jobs do not read t
 | `ANDROID_MAVEN_CENTRAL_PASSWORD` | Central Portal token password |
 | `ANDROID_MAVEN_SIGNING_KEY` | ASCII-armored GPG private key |
 | `ANDROID_MAVEN_SIGNING_PASSWORD` | passphrase for that key |
-| `IOS_CLIENT_GITHUB_TOKEN` | token with contents write on `fishjam-cloud/ios-client` only |
+| `IOS_CLIENT_GITHUB_TOKEN` | token with contents write on `fishjam-cloud/fishjam-ios-client` only |
 
 The namespace `io.fishjam` must be verified on the Swmansion organization in the Central Portal. `ANDROID_MAVEN_PUBLISHING_TYPE=automatic` in the workflow releases the deployment after upload. A local `./gradlew uploadStagingToCentral` leaves the deployment for a manual release unless that variable is set.
 
@@ -71,7 +71,7 @@ The run shows up under Actions as "Publish native SDKs" for that tag. The Run wo
 
 A prerelease of this repo still runs these jobs. If the native `package.json` version is unchanged, they skip. If you bumped it, they publish that version.
 
-`fishjam-cloud/ios-client` can be empty. The iOS job creates `main`, the version tag, and the GitHub release. Do not push a hand-made copy of that repo as the release. The job builds a new `FishjamCore.xcframework`, and the checksum in `Package.swift` has to be the checksum of the zip on that release.
+`fishjam-cloud/fishjam-ios-client` can be empty. The iOS job creates `main`, the version tag, and the GitHub release. Do not push a hand-made copy of that repo as the release. The job builds a new `FishjamCore.xcframework`, and the checksum in `Package.swift` has to be the checksum of the zip on that release.
 
 ### 3. What CI does
 
@@ -84,7 +84,7 @@ A prerelease of this repo still runs these jobs. If the native `package.json` ve
 
 **iOS**
 
-1. Skip if git tag `<version>` already exists on `fishjam-cloud/ios-client`.
+1. Skip if git tag `<version>` already exists on `fishjam-cloud/fishjam-ios-client`.
 2. Run `packages/ios-client/scripts/build-core.sh` (device and arm64 simulator static libraries, generated Swift, `FishjamCore.xcframework`).
 3. Run `packages/ios-client/scripts/stage-spm.sh`. That zips the xcframework, writes `Package.swift` with the zip URL and checksum, and copies `README.md`, `FishjamClient/` (including `Generated/`), `FishjamIosLog/`, and `BroadcastExtension/`.
 4. Commit that tree to `main`, tag `<version>`, and attach `FishjamCore.xcframework.zip` to the GitHub release.
@@ -92,7 +92,7 @@ A prerelease of this repo still runs these jobs. If the native `package.json` ve
 The zip name is `FishjamCore.xcframework.zip`. The URL in `Package.swift` is:
 
 ```text
-https://github.com/fishjam-cloud/ios-client/releases/download/<version>/FishjamCore.xcframework.zip
+https://github.com/fishjam-cloud/fishjam-ios-client/releases/download/<version>/FishjamCore.xcframework.zip
 ```
 
 ## Smoke test
@@ -114,13 +114,13 @@ Both must print `200`. Replace `0.31.0` with the version you released. An app st
 
 ```bash
 VERSION=0.31.0
-gh release view "$VERSION" --repo fishjam-cloud/ios-client
+gh release view "$VERSION" --repo fishjam-cloud/fishjam-ios-client
 curl -sSL -o /tmp/FishjamCore.xcframework.zip \
-  "https://github.com/fishjam-cloud/ios-client/releases/download/${VERSION}/FishjamCore.xcframework.zip"
+  "https://github.com/fishjam-cloud/fishjam-ios-client/releases/download/${VERSION}/FishjamCore.xcframework.zip"
 shasum -a 256 /tmp/FishjamCore.xcframework.zip
 ```
 
-The checksum must equal the `checksum` in `Package.swift` on tag `$VERSION`. In Xcode: File → Add Package Dependencies…, paste `https://github.com/fishjam-cloud/ios-client`, rule Up to Next Major from that version, and add the `FishjamClient` product to an app target.
+The checksum must equal the `checksum` in `Package.swift` on tag `$VERSION`. In Xcode: File → Add Package Dependencies…, paste `https://github.com/fishjam-cloud/fishjam-ios-client`, rule Up to Next Major from that version, and add the `FishjamClient` product to an app target.
 
 ## Manual fallback
 
@@ -140,7 +140,7 @@ packages/ios-client/scripts/build-core.sh
 packages/ios-client/scripts/stage-spm.sh /tmp/fishjam-spm /tmp/FishjamCore.xcframework.zip 0.31.0
 ```
 
-`stage-spm.sh` prints the checksum. Commit `/tmp/fishjam-spm` to `fishjam-cloud/ios-client` `main`, tag that commit with the version, push the tag, and attach `/tmp/FishjamCore.xcframework.zip` to the release under that exact file name.
+`stage-spm.sh` prints the checksum. Commit `/tmp/fishjam-spm` to `fishjam-cloud/fishjam-ios-client` `main`, tag that commit with the version, push the tag, and attach `/tmp/FishjamCore.xcframework.zip` to the release under that exact file name.
 
 ## Rollback
 

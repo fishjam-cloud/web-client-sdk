@@ -96,7 +96,7 @@ let package = Package(
         ),
         .binaryTarget(
             name: "FishjamCore",
-            url: "https://github.com/fishjam-cloud/ios-client/releases/download/${VERSION}/FishjamCore.xcframework.zip",
+            url: "https://github.com/fishjam-cloud/fishjam-ios-client/releases/download/${VERSION}/FishjamCore.xcframework.zip",
             checksum: "$CHECKSUM"
         )
     ]

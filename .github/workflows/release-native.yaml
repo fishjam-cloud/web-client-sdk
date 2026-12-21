@@ -83,7 +83,7 @@ jobs:
           ./gradlew uploadStagingToCentral --console=plain
 
   # Version comes from packages/ios-client/package.json. A tag that already exists on
-  # fishjam-cloud/ios-client is skipped. IOS_CLIENT_GITHUB_TOKEN needs contents write on that repo.
+  # fishjam-cloud/fishjam-ios-client is skipped. IOS_CLIENT_GITHUB_TOKEN needs contents write on that repo.
   publish-ios-client:
     runs-on: macos-latest
     timeout-minutes: 90
@@ -99,9 +99,9 @@ jobs:
         run: |
           VERSION=$(node -p "require('./packages/ios-client/package.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags https://github.com/fishjam-cloud/ios-client.git "refs/tags/${VERSION}" >/dev/null; then
+          if git ls-remote --exit-code --tags https://github.com/fishjam-cloud/fishjam-ios-client.git "refs/tags/${VERSION}" >/dev/null; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "fishjam-cloud/ios-client tag ${VERSION} already exists, skipping."
+            echo "fishjam-cloud/fishjam-ios-client tag ${VERSION} already exists, skipping."
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
@@ -147,9 +147,9 @@ jobs:
           REPO="$RUNNER_TEMP/ios-client"
           packages/ios-client/scripts/stage-spm.sh "$STAGED" "$ZIP" "$VERSION"
 
-          git clone --quiet https://github.com/fishjam-cloud/ios-client.git "$REPO"
+          git clone --quiet https://github.com/fishjam-cloud/fishjam-ios-client.git "$REPO"
           cd "$REPO"
-          git remote set-url origin "https://x-access-token:${IOS_CLIENT_GITHUB_TOKEN}@github.com/fishjam-cloud/ios-client.git"
+          git remote set-url origin "https://x-access-token:${IOS_CLIENT_GITHUB_TOKEN}@github.com/fishjam-cloud/fishjam-ios-client.git"
           if git rev-parse --verify HEAD >/dev/null 2>&1; then
             BRANCH=$(git branch --show-current)
           else
@@ -169,7 +169,7 @@ jobs:
           git tag "$VERSION"
           git push origin "$VERSION"
           gh release create "$VERSION" \
-            --repo fishjam-cloud/ios-client \
+            --repo fishjam-cloud/fishjam-ios-client \
             --title "$VERSION" \
             --notes "FishjamClient ${VERSION}" \
             "$ZIP"
