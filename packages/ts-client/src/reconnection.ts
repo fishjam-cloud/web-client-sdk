@@ -3,7 +3,7 @@ import type { Endpoint } from '@fishjam-cloud/webrtc-client';
 import { isAuthError, normalizeCloseReason } from './auth';
 import type { FishjamClient } from './FishjamClient';
 import { isJoinError } from './guards';
-import type { MessageEvents, Metadata, TrackMetadata } from './types';
+import type { MessageEvents, TrackMetadata } from './types';
 
 export type ReconnectionStatus = 'reconnecting' | 'idle' | 'error';
 
@@ -47,7 +47,7 @@ export class ReconnectManager<PeerMetadata, ServerMetadata> {
 
   private readonly connect: (metadata: PeerMetadata) => void;
   private readonly client: FishjamClient<PeerMetadata, ServerMetadata>;
-  private initialPeerMetadata: PeerMetadata | undefined | null = undefined;
+  private peerMetadata: PeerMetadata | undefined | null = undefined;
 
   private reconnectAttempt: number = 0;
   private reconnectTimeoutId: NodeJS.Timeout | null = null;
@@ -85,7 +85,7 @@ export class ReconnectManager<PeerMetadata, ServerMetadata> {
     this.client.on('socketClose', onSocketClose);
 
     const onAuthSuccess: MessageEvents<PeerMetadata, ServerMetadata>['authSuccess'] = () => {
-      this.reset(this.initialPeerMetadata!);
+      this.reset(this.peerMetadata!);
     };
     this.client.on('authSuccess', onAuthSuccess);
 
@@ -101,8 +101,8 @@ export class ReconnectManager<PeerMetadata, ServerMetadata> {
     return this.status === 'reconnecting';
   }
 
-  public reset(initialPeerMetadata: PeerMetadata) {
-    this.initialPeerMetadata = initialPeerMetadata;
+  public reset(peerMetadata: PeerMetadata) {
+    this.peerMetadata = peerMetadata;
     this.reconnectAttempt = 0;
     if (this.reconnectTimeoutId) clearTimeout(this.reconnectTimeoutId);
     this.reconnectTimeoutId = null;
@@ -118,9 +118,8 @@ export class ReconnectManager<PeerMetadata, ServerMetadata> {
     this.status = 'error';
   }
 
-  private getLastPeerMetadata(): PeerMetadata | undefined {
-    const endpointMetadata = this.lastLocalEndpoint?.metadata as Metadata<PeerMetadata, ServerMetadata> | undefined;
-    return endpointMetadata?.peer;
+  public updatePeerMetadata(peerMetadata: PeerMetadata) {
+    this.peerMetadata = peerMetadata;
   }
 
   private reconnect() {
@@ -150,8 +149,7 @@ export class ReconnectManager<PeerMetadata, ServerMetadata> {
     this.reconnectTimeoutId = setTimeout(() => {
       this.reconnectTimeoutId = null;
 
-      const peerMetadata = this.getLastPeerMetadata() ?? this.initialPeerMetadata!;
-      this.connect(peerMetadata);
+      this.connect(this.peerMetadata!);
     }, timeout);
   }
 
