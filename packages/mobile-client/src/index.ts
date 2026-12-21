@@ -155,7 +155,10 @@ export type {
 // persistLastDevice is not supported on mobile
 export type FishjamProviderProps = Omit<ReactClientFishjamProviderProps, 'persistLastDevice' | 'fishjamClient'>;
 export function FishjamProvider(props: FishjamProviderProps) {
-  const fishjamClient = new FishjamClient({ reconnect: props.reconnect, debug: props.debug, clientType: 'mobile' });
+  // The hooks publish local tracks again after a reconnect, so the client must not restore them too.
+  const reconnect =
+    typeof props.reconnect === 'object' ? { ...props.reconnect, addTracksOnReconnect: false } : props.reconnect;
+  const fishjamClient = new FishjamClient({ reconnect, debug: props.debug, clientType: 'mobile' });
   return React.createElement(ReactClientFishjamProvider, {
     ...props,
     persistLastDevice: false,
