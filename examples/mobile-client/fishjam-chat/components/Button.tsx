@@ -11,6 +11,9 @@ type ButtonProps = {
   disabled?: boolean;
   onPress: () => void;
   title: string;
+  testID?: string;
+  selected?: boolean;
+  compact?: boolean;
 };
 
 export default function Button({
@@ -18,6 +21,9 @@ export default function Button({
   disabled = false,
   onPress,
   title,
+  testID,
+  selected,
+  compact = false,
 }: ButtonProps) {
   const backgroundStyle = disabled
     ? styles.disabled
@@ -34,8 +40,14 @@ export default function Button({
       : TextColors.white;
 
   return (
-    <TouchableOpacity onPress={onPress} disabled={disabled}>
-      <View style={[styles.common, backgroundStyle]}>
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={disabled}
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled, selected }}>
+      <View style={[styles.common, compact && styles.compact, backgroundStyle]}>
         <Typo variant="button" color={textColor}>
           {title}
         </Typo>
@@ -52,6 +64,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 32,
+  },
+  compact: {
+    width: 'auto',
+    height: 40,
+    paddingHorizontal: 16,
   },
   primary: {
     backgroundColor: BrandColors.darkBlue100,

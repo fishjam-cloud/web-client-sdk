@@ -12,6 +12,7 @@
     "prebuild": "rm -rf android/app/build && expo prebuild"
   },
   "dependencies": {
+    "@fishjam-cloud/react-client": "workspace:*",
     "@fishjam-cloud/react-native-client": "workspace:*",
     "@fishjam-cloud/react-native-worklets": "0.12.1",
     "@fishjam-cloud/video-effects": "0.1.3",

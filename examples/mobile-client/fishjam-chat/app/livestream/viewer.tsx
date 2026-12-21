@@ -6,8 +6,8 @@ import {
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
+import HeaderSafeArea from '../../components/HeaderSafeArea';
 import { BrandColors } from '../../utils/Colors';
 
 export default function LivestreamViewerScreen() {
@@ -44,9 +44,16 @@ export default function LivestreamViewerScreen() {
   }, []);
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <HeaderSafeArea style={styles.container}>
       <View style={styles.box}>
-        {error && <Text style={styles.errorText}>Error: {error}</Text>}
+        {error && (
+          <Text
+            accessible={false}
+            style={styles.errorText}
+            testID="livestream-error">
+            Error: {error}
+          </Text>
+        )}
         <Text style={styles.roomHeading}>{roomName}</Text>
         <View style={styles.videoView}>
           {stream ? (
@@ -55,6 +62,7 @@ export default function LivestreamViewerScreen() {
               mediaStream={stream}
               objectFit="contain"
               mirror={false}
+              testID="livestream-video"
             />
           ) : (
             <View style={styles.placeholder}>
@@ -64,11 +72,14 @@ export default function LivestreamViewerScreen() {
             </View>
           )}
         </View>
-        <Text style={styles.statusText}>
+        <Text
+          accessible={false}
+          style={styles.statusText}
+          testID="livestream-status">
           Status: {isConnected ? 'Connected' : 'Disconnected'}
         </Text>
       </View>
-    </SafeAreaView>
+    </HeaderSafeArea>
   );
 }
 

@@ -21,6 +21,10 @@ type InCallButtonProps = {
   onPress: (event: GestureResponderEvent) => void;
   iconName: MaterialDesignIconsIconName;
   accessibilityLabel?: string;
+  testID?: string;
+  /** On/off state of a toggle, exposed to tests and screen readers. */
+  checked?: boolean;
+  disabled?: boolean;
 };
 
 export default function InCallButton({
@@ -28,6 +32,9 @@ export default function InCallButton({
   onPress,
   iconName,
   accessibilityLabel,
+  testID,
+  checked,
+  disabled = false,
 }: InCallButtonProps) {
   const stylesForButtonType = [
     styles.common,
@@ -39,9 +46,13 @@ export default function InCallButton({
   return (
     <TouchableHighlight
       onPress={onPress}
+      disabled={disabled}
       style={styles.common}
-      accessibilityLabel={accessibilityLabel}>
-      <View style={stylesForButtonType}>
+      testID={testID}
+      accessibilityRole={checked === undefined ? 'button' : 'switch'}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ checked, disabled }}>
+      <View style={[stylesForButtonType, disabled && styles.disabled]}>
         <MaterialDesignIcons
           name={iconName}
           size={IconSize}
@@ -65,6 +76,9 @@ const styles = StyleSheet.create({
     borderColor: BrandColors.darkBlue80,
     borderStyle: 'solid',
     backgroundColor: AdditionalColors.white,
+  },
+  disabled: {
+    opacity: 0.4,
   },
   disconnect: {
     backgroundColor: AdditionalColors.red80,

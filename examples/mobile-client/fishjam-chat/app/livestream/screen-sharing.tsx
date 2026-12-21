@@ -7,9 +7,9 @@ import {
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '../../components';
+import HeaderSafeArea from '../../components/HeaderSafeArea';
 import { BrandColors } from '../../utils/Colors';
 
 export default function LivestreamScreenSharingScreen() {
@@ -98,9 +98,16 @@ export default function LivestreamScreenSharingScreen() {
   const isScreenSharing = Boolean(screenStream) && isConnected;
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <HeaderSafeArea style={styles.container}>
       <View style={styles.box}>
-        {error && <Text style={styles.errorText}>Error: {error}</Text>}
+        {error && (
+          <Text
+            accessible={false}
+            style={styles.errorText}
+            testID="screen-sharing-error">
+            Error: {error}
+          </Text>
+        )}
 
         <Text style={styles.roomHeading}>{roomName}</Text>
 
@@ -116,20 +123,25 @@ export default function LivestreamScreenSharingScreen() {
             title={isStarting ? 'Starting...' : 'Start Screen Capture'}
             onPress={handleStartScreenShare}
             disabled={isStarting}
+            testID="screen-sharing-start"
           />
         ) : (
           <Button
             title="Stop Screen Capture"
             onPress={handleStopScreenShare}
             type="secondary"
+            testID="screen-sharing-stop"
           />
         )}
 
-        <Text style={styles.statusText}>
+        <Text
+          accessible={false}
+          style={styles.statusText}
+          testID="screen-sharing-status">
           Status: {isScreenSharing ? 'Streaming' : 'Not streaming'}
         </Text>
       </View>
-    </SafeAreaView>
+    </HeaderSafeArea>
   );
 }
 

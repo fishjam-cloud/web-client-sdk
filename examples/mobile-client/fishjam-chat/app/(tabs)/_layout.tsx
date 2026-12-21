@@ -15,6 +15,7 @@ export default function TabLayout() {
         name="room"
         options={{
           title: 'Room',
+          tabBarButtonTestID: 'tab-room',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="videocam" size={size} color={color} />
           ),
@@ -24,6 +25,7 @@ export default function TabLayout() {
         name="livestream"
         options={{
           title: 'Livestream',
+          tabBarButtonTestID: 'tab-livestream',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="radio" size={size} color={color} />
           ),

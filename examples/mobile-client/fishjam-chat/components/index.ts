@@ -5,3 +5,7 @@ export { default as NoCameraView } from './NoCameraView';
 export { default as TextInput } from './TextInput';
 export { default as Typo } from './Typo';
 export { default as VideosGrid } from './VideosGrid';
+export { default as AudioOutputPicker } from './AudioOutputPicker';
+export { default as ConnectionToast } from './ConnectionToast';
+export { default as EventLog } from './EventLog';
+export { default as OptionPicker } from './OptionPicker';

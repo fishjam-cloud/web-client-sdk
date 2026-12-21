@@ -5,7 +5,12 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 
-export function useMediaPermissions() {
+/**
+ * Asks for microphone permission, and for camera permission when `video` is
+ * true. `permissionsGranted` is true once every permission asked for is
+ * granted.
+ */
+export function useMediaPermissions({ video }: { video: boolean }) {
   const [queryCamera, requestCamera] = useCameraPermissions();
   const [queryMicrophone, requestMicrophone] = useMicrophonePermissions();
   const [permissionsGranted, setPermissionsGranted] = useState<boolean | null>(
@@ -14,7 +19,7 @@ export function useMediaPermissions() {
   const hasRequested = useRef(false);
 
   const checkPermissions = useCallback(async () => {
-    let cam = await queryCamera();
+    let cam = video ? await queryCamera() : 'granted';
     let mic = await queryMicrophone();
 
     if (!hasRequested.current) {
@@ -24,7 +29,7 @@ export function useMediaPermissions() {
     }
 
     setPermissionsGranted(cam === 'granted' && mic === 'granted');
-  }, [queryCamera, queryMicrophone, requestCamera, requestMicrophone]);
+  }, [video, queryCamera, queryMicrophone, requestCamera, requestMicrophone]);
 
   useEffect(() => {
     checkPermissions();
