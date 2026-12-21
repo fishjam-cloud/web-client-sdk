@@ -20,7 +20,7 @@ In the app module `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("io.fishjam:android-client:0.31.1")
+    implementation("io.fishjam:android-client:0.32.0")
 }
 ```
 
@@ -28,7 +28,7 @@ VoIP calls use `io.fishjam:android-client-voip`. That artifact already depends o
 
 ```kotlin
 dependencies {
-    implementation("io.fishjam:android-client-voip:0.31.1")
+    implementation("io.fishjam:android-client-voip:0.32.0")
 }
 ```
 

@@ -11,12 +11,12 @@ Android still depends on Fishjam's WebRTC build from JitPack (`com.github.fishja
 
 ## Versioning
 
-`MAJOR.MINOR.PATCH`, for example `0.31.0`.
+`MAJOR.MINOR.PATCH`, for example `0.32.0`.
 
 - The Android version is `packages/android-client/package.json`.
 - The iOS version is `packages/ios-client/package.json`.
 - Keep those two versions equal. The JavaScript packages in this repo have their own versions and can be ahead.
-- The iOS git tag is that version with no `v` prefix. Swift Package Manager resolves `0.31.0`.
+- The iOS git tag is that version with no `v` prefix. Swift Package Manager resolves `0.32.0`.
 - Publishing a GitHub release whose native version is already on Maven Central, or already tagged on `fishjam-cloud/fishjam-ios-client`, skips that job. A later JavaScript release does not publish the same native version again.
 
 ## Before a release
@@ -103,17 +103,17 @@ Wait until both jobs are green. Maven Central can take a few minutes after the p
 
 ```bash
 curl -sS -o /dev/null -w "%{http_code}\n" \
-  https://repo1.maven.org/maven2/io/fishjam/android-client/0.31.0/android-client-0.31.0.pom
+  https://repo1.maven.org/maven2/io/fishjam/android-client/0.32.0/android-client-0.32.0.pom
 curl -sS -o /dev/null -w "%{http_code}\n" \
-  https://repo1.maven.org/maven2/io/fishjam/android-client-voip/0.31.0/android-client-voip-0.31.0.pom
+  https://repo1.maven.org/maven2/io/fishjam/android-client-voip/0.32.0/android-client-voip-0.32.0.pom
 ```
 
-Both must print `200`. Replace `0.31.0` with the version you released. An app still needs the JitPack repository to resolve `com.github.fishjam-cloud:webrtc`.
+Both must print `200`. Replace `0.32.0` with the version you released. An app still needs the JitPack repository to resolve `com.github.fishjam-cloud:webrtc`.
 
 **iOS**
 
 ```bash
-VERSION=0.31.0
+VERSION=0.32.0
 gh release view "$VERSION" --repo fishjam-cloud/fishjam-ios-client
 curl -sSL -o /tmp/FishjamCore.xcframework.zip \
   "https://github.com/fishjam-cloud/fishjam-ios-client/releases/download/${VERSION}/FishjamCore.xcframework.zip"
@@ -137,7 +137,7 @@ export ANDROID_MAVEN_PUBLISHING_TYPE=automatic
 
 ```bash
 packages/ios-client/scripts/build-core.sh
-packages/ios-client/scripts/stage-spm.sh /tmp/fishjam-spm /tmp/FishjamCore.xcframework.zip 0.31.0
+packages/ios-client/scripts/stage-spm.sh /tmp/fishjam-spm /tmp/FishjamCore.xcframework.zip 0.32.0
 ```
 
 `stage-spm.sh` prints the checksum. Commit `/tmp/fishjam-spm` to `fishjam-cloud/fishjam-ios-client` `main`, tag that commit with the version, push the tag, and attach `/tmp/FishjamCore.xcframework.zip` to the release under that exact file name.
