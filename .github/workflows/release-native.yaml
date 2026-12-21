@@ -82,8 +82,9 @@ jobs:
           fi
           ./gradlew uploadStagingToCentral --console=plain
 
-  # Version comes from packages/ios-client/package.json. A tag that already exists on
-  # fishjam-cloud/fishjam-ios-client is skipped. IOS_CLIENT_GITHUB_TOKEN needs contents write on that repo.
+  # Version comes from packages/ios-client/package.json. Skip only when the GitHub release
+  # is published and contains FishjamCore.xcframework.zip. A tag alone does not skip.
+  # IOS_CLIENT_GITHUB_TOKEN needs contents write on fishjam-cloud/fishjam-ios-client.
   publish-ios-client:
     runs-on: macos-latest
     timeout-minutes: 90
@@ -94,48 +95,82 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Skip when this version is already tagged
+      - name: Check the existing iOS release
         id: published
+        env:
+          GH_TOKEN: ${{ secrets.IOS_CLIENT_GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           VERSION=$(node -p "require('./packages/ios-client/package.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags https://github.com/fishjam-cloud/fishjam-ios-client.git "refs/tags/${VERSION}" >/dev/null; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "fishjam-cloud/fishjam-ios-client tag ${VERSION} already exists, skipping."
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
+          REPO=fishjam-cloud/fishjam-ios-client
+          if gh release view "$VERSION" --repo "$REPO" --json isDraft,assets > "$RUNNER_TEMP/release.json" 2>/dev/null; then
+            STATE=$(node -e '
+              const release = require(process.argv[1]);
+              const hasZip = (release.assets || []).some((asset) => asset.name === "FishjamCore.xcframework.zip");
+              if (!release.isDraft && hasZip) process.stdout.write("published");
+              else if (release.isDraft && hasZip) process.stdout.write("draft");
+              else process.stdout.write("incomplete");
+            ' "$RUNNER_TEMP/release.json")
+            if [ "$STATE" = "published" ]; then
+              echo "state=published" >> "$GITHUB_OUTPUT"
+              echo "fishjam-ios-client ${VERSION} is published with the zip, skipping."
+              exit 0
+            fi
+            if [ "$STATE" = "draft" ]; then
+              echo "state=draft" >> "$GITHUB_OUTPUT"
+              echo "fishjam-ios-client ${VERSION} is a draft with the zip. This run will publish it."
+              exit 0
+            fi
+            echo "Removing incomplete release ${VERSION}."
+            gh release delete "$VERSION" --repo "$REPO" --yes --cleanup-tag
           fi
+          if git ls-remote --exit-code --tags "https://github.com/${REPO}.git" "refs/tags/${VERSION}" >/dev/null; then
+            echo "Removing tag ${VERSION}. It has no published zip, and a rebuild gets a new checksum."
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" ":refs/tags/${VERSION}"
+          fi
+          echo "state=missing" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the draft iOS release
+        if: steps.published.outputs.state == 'draft'
+        env:
+          GH_TOKEN: ${{ secrets.IOS_CLIENT_GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release edit "${{ steps.published.outputs.version }}" \
+            --repo fishjam-cloud/fishjam-ios-client \
+            --draft=false
 
       - uses: actions/setup-node@v4
-        if: steps.published.outputs.exists == 'false'
+        if: steps.published.outputs.state == 'missing'
         with:
           node-version: "24"
           cache: "npm"
 
       - name: Use corepack
-        if: steps.published.outputs.exists == 'false'
+        if: steps.published.outputs.state == 'missing'
         run: corepack enable
 
       - name: Install dependencies
-        if: steps.published.outputs.exists == 'false'
+        if: steps.published.outputs.state == 'missing'
         run: yarn --immutable
 
       - name: Use latest Xcode
-        if: steps.published.outputs.exists == 'false'
+        if: steps.published.outputs.state == 'missing'
         uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
 
       - name: Install Rust iOS targets
-        if: steps.published.outputs.exists == 'false'
+        if: steps.published.outputs.state == 'missing'
         run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 
       - name: Build the core xcframework
-        if: steps.published.outputs.exists == 'false'
+        if: steps.published.outputs.state == 'missing'
         run: packages/ios-client/scripts/build-core.sh
 
       - name: Publish the Swift package
-        if: steps.published.outputs.exists == 'false'
+        if: steps.published.outputs.state == 'missing'
         env:
           IOS_CLIENT_GITHUB_TOKEN: ${{ secrets.IOS_CLIENT_GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.IOS_CLIENT_GITHUB_TOKEN }}
@@ -166,10 +201,15 @@ jobs:
             git commit -m "Release ${VERSION}."
             git push -u origin "$BRANCH"
           fi
-          git tag "$VERSION"
-          git push origin "$VERSION"
+          # The draft release creates the tag and uploads the zip together.
+          # The public download URL stays unavailable until the draft is published.
           gh release create "$VERSION" \
             --repo fishjam-cloud/fishjam-ios-client \
+            --target "$BRANCH" \
+            --draft \
             --title "$VERSION" \
             --notes "FishjamClient ${VERSION}" \
             "$ZIP"
+          gh release edit "$VERSION" \
+            --repo fishjam-cloud/fishjam-ios-client \
+            --draft=false

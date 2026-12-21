@@ -17,7 +17,7 @@ Android still depends on Fishjam's WebRTC build from JitPack (`com.github.fishja
 - The iOS version is `packages/ios-client/package.json`.
 - Keep those two versions equal. The JavaScript packages in this repo have their own versions and can be ahead.
 - The iOS git tag is that version with no `v` prefix. Swift Package Manager resolves `0.32.0`.
-- Publishing a GitHub release whose native version is already on Maven Central, or already tagged on `fishjam-cloud/fishjam-ios-client`, skips that job. A later JavaScript release does not publish the same native version again.
+- Publishing a GitHub release whose native version is already on Maven Central, or already published on `fishjam-cloud/fishjam-ios-client` with `FishjamCore.xcframework.zip`, skips that job. A tag with no zip does not skip. A later JavaScript release does not publish the same native version again.
 
 ## Before a release
 
@@ -84,10 +84,10 @@ A prerelease of this repo still runs these jobs. If the native `package.json` ve
 
 **iOS**
 
-1. Skip if git tag `<version>` already exists on `fishjam-cloud/fishjam-ios-client`.
+1. Skip if the GitHub release `<version>` is published and contains `FishjamCore.xcframework.zip`. A tag by itself does not skip. A draft that already has the zip is published and the build is skipped. An unpublished tag with no zip is deleted, because a rebuild produces a new checksum.
 2. Run `packages/ios-client/scripts/build-core.sh` (device and arm64 simulator static libraries, generated Swift, `FishjamCore.xcframework`).
 3. Run `packages/ios-client/scripts/stage-spm.sh`. That zips the xcframework, writes `Package.swift` with the zip URL and checksum, and copies `README.md`, `FishjamClient/` (including `Generated/`), `FishjamIosLog/`, and `BroadcastExtension/`.
-4. Commit that tree to `main`, tag `<version>`, and attach `FishjamCore.xcframework.zip` to the GitHub release.
+4. Commit that tree to `main`. Create a draft release on that commit with `FishjamCore.xcframework.zip` attached, which creates the version tag. Then publish the draft. The download URL does not work until the draft is published.
 
 The zip name is `FishjamCore.xcframework.zip`. The URL in `Package.swift` is:
 
@@ -140,7 +140,7 @@ packages/ios-client/scripts/build-core.sh
 packages/ios-client/scripts/stage-spm.sh /tmp/fishjam-spm /tmp/FishjamCore.xcframework.zip 0.32.0
 ```
 
-`stage-spm.sh` prints the checksum. Commit `/tmp/fishjam-spm` to `fishjam-cloud/fishjam-ios-client` `main`, tag that commit with the version, push the tag, and attach `/tmp/FishjamCore.xcframework.zip` to the release under that exact file name.
+`stage-spm.sh` prints the checksum. Commit `/tmp/fishjam-spm` to `fishjam-cloud/fishjam-ios-client` `main` and push that commit. Create a draft release on that commit with `/tmp/FishjamCore.xcframework.zip` attached, then publish the draft. Do not push the version tag before the zip is on the release. A rebuild produces a new checksum, so it cannot fill in a tag that already points at an older `Package.swift`.
 
 ## Rollback
 
