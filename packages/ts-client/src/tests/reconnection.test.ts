@@ -173,5 +173,20 @@ describe('ReconnectManager', () => {
 
       expect(retriesLimitHandler).toHaveBeenCalledTimes(1);
     });
+
+    test('emits reconnected when a retry authenticates and joins', async () => {
+      createManager({ maxAttempts: 3, initialDelay: 100, delay: 0 });
+
+      const reconnectedHandler = vi.fn();
+      client.on('reconnected', reconnectedHandler);
+
+      emitSocketClose('');
+      vi.advanceTimersByTime(100);
+      client.emit('authSuccess');
+      await manager.handleReconnect();
+
+      expect(reconnectedHandler).toHaveBeenCalledTimes(1);
+      expect(manager.isReconnecting()).toBe(false);
+    });
   });
 });

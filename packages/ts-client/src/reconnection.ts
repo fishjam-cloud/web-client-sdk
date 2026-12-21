@@ -84,16 +84,10 @@ export class ReconnectManager<PeerMetadata, ServerMetadata> {
     };
     this.client.on('socketClose', onSocketClose);
 
-    const onAuthSuccess: MessageEvents<PeerMetadata, ServerMetadata>['authSuccess'] = () => {
-      this.reset(this.peerMetadata!);
-    };
-    this.client.on('authSuccess', onAuthSuccess);
-
     this.removeEventListeners = () => {
       this.client.off('socketError', onSocketError);
       this.client.off('connectionError', onConnectionError);
       this.client.off('socketClose', onSocketClose);
-      this.client.off('authSuccess', onAuthSuccess);
     };
   }
 
@@ -169,8 +163,13 @@ export class ReconnectManager<PeerMetadata, ServerMetadata> {
       }
     }
 
+    // A retry scheduled in the meantime means this connection dropped while joining: let the retry run.
+    if (this.reconnectTimeoutId) return;
+
     this.lastLocalEndpoint = null;
-    this.status = 'idle';
+    // Refill the retry budget only once a retry has joined, not on `authSuccess`: a socket that keeps
+    // failing between auth and join would otherwise retry forever.
+    this.reset(this.peerMetadata!);
 
     this.client.emit('reconnected');
   }
