@@ -4,7 +4,7 @@ One GitHub release of this repo publishes the npm packages and, when their versi
 
 The native jobs build the artifacts. You bump two versions and publish the GitHub release.
 
-- **Android** → Maven Central, `io.fishjam:client` and `io.fishjam:client-voip`.
+- **Android** → Maven Central, `io.fishjam:android-client` and `io.fishjam:android-client-voip`.
 - **iOS** → Swift Package Manager, [fishjam-cloud/fishjam-ios-client](https://github.com/fishjam-cloud/fishjam-ios-client), product `FishjamClient`.
 
 Android still depends on Fishjam's WebRTC build from JitPack (`com.github.fishjam-cloud:webrtc`). iOS depends on the Swift package at `https://github.com/fishjam-cloud/webrtc`. Those are released from that repo. See its [`RELEASING.md`](https://github.com/fishjam-cloud/webrtc/blob/master/RELEASING.md).
@@ -77,9 +77,9 @@ A prerelease of this repo still runs these jobs. If the native `package.json` ve
 
 **Android**
 
-1. Skip if `https://repo1.maven.org/maven2/io/fishjam/client/<version>/client-<version>.pom` already returns 200.
+1. Skip if `https://repo1.maven.org/maven2/io/fishjam/android-client/<version>/android-client-<version>.pom` already returns 200.
 2. Build `libfishjam_core.so` for `arm64-v8a` and `x86_64`, and the generated Kotlin, as part of the release AARs.
-3. Sign and upload `io.fishjam:client` and `io.fishjam:client-voip`.
+3. Sign and upload `io.fishjam:android-client` and `io.fishjam:android-client-voip`.
 4. Ask the Central Portal to release them.
 
 **iOS**
@@ -103,9 +103,9 @@ Wait until both jobs are green. Maven Central can take a few minutes after the p
 
 ```bash
 curl -sS -o /dev/null -w "%{http_code}\n" \
-  https://repo1.maven.org/maven2/io/fishjam/client/0.31.0/client-0.31.0.pom
+  https://repo1.maven.org/maven2/io/fishjam/android-client/0.31.0/android-client-0.31.0.pom
 curl -sS -o /dev/null -w "%{http_code}\n" \
-  https://repo1.maven.org/maven2/io/fishjam/client-voip/0.31.0/client-voip-0.31.0.pom
+  https://repo1.maven.org/maven2/io/fishjam/android-client-voip/0.31.0/android-client-voip-0.31.0.pom
 ```
 
 Both must print `200`. Replace `0.31.0` with the version you released. An app still needs the JitPack repository to resolve `com.github.fishjam-cloud:webrtc`.

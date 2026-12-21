@@ -22,5 +22,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "android-client-example"
 include(":app")
-include(":client")
-project(":client").projectDir = file("../../packages/android-client/client")
+include(":android-client")
+project(":android-client").projectDir = file("../../packages/android-client/android-client")

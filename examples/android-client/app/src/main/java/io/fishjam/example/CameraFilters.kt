@@ -19,11 +19,11 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.segmentation.Segmentation
 import com.google.mlkit.vision.segmentation.SegmentationMask
 import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions
-import io.fishjam.client.CustomVideoBufferPool
-import io.fishjam.client.FishjamClient
-import io.fishjam.client.MiddlewareResult
-import io.fishjam.client.PooledVideoTrack
-import io.fishjam.client.TrackMiddleware
+import io.fishjam.android.client.CustomVideoBufferPool
+import io.fishjam.android.client.FishjamClient
+import io.fishjam.android.client.MiddlewareResult
+import io.fishjam.android.client.PooledVideoTrack
+import io.fishjam.android.client.TrackMiddleware
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.runBlocking

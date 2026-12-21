@@ -7,8 +7,8 @@ import android.graphics.RenderNode
 import android.os.Handler
 import android.os.HandlerThread
 import androidx.annotation.RequiresApi
-import io.fishjam.client.CustomVideoBufferPool
-import io.fishjam.client.PooledVideoTrack
+import io.fishjam.android.client.CustomVideoBufferPool
+import io.fishjam.android.client.PooledVideoTrack
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin

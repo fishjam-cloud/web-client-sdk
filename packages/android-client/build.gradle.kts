@@ -10,8 +10,8 @@ tasks.register("uploadStagingToCentral") {
     group = "publishing"
     description = "Send staged io.fishjam artifacts to the Central Portal."
     dependsOn(
-        ":client:publishReleasePublicationToOssrhStagingApiRepository",
-        ":client-voip:publishReleasePublicationToOssrhStagingApiRepository"
+        ":android-client:publishReleasePublicationToOssrhStagingApiRepository",
+        ":android-client-voip:publishReleasePublicationToOssrhStagingApiRepository"
     )
     doLast {
         val username = providers.gradleProperty("mavenCentralUsername")

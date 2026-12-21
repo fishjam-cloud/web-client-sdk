@@ -8,8 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import io.fishjam.client.PeerWithTracks
-import io.fishjam.client.Track
+import io.fishjam.android.client.PeerWithTracks
+import io.fishjam.android.client.Track
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.log10

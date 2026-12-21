@@ -20,15 +20,15 @@ In the app module `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("io.fishjam:client:0.31.1")
+    implementation("io.fishjam:android-client:0.31.1")
 }
 ```
 
-VoIP calls use `io.fishjam:client-voip`. That artifact already depends on `io.fishjam:client`.
+VoIP calls use `io.fishjam:android-client-voip`. That artifact already depends on `io.fishjam:android-client`.
 
 ```kotlin
 dependencies {
-    implementation("io.fishjam:client-voip:0.31.1")
+    implementation("io.fishjam:android-client-voip:0.31.1")
 }
 ```
 

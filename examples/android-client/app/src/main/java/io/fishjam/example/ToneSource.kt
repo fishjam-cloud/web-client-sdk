@@ -1,6 +1,6 @@
 package io.fishjam.example
 
-import io.fishjam.client.CustomAudioTrack
+import io.fishjam.android.client.CustomAudioTrack
 import kotlin.math.PI
 import kotlin.math.sin
 

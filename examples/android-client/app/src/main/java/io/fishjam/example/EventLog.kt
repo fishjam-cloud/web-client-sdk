@@ -18,8 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import io.fishjam.client.FishjamClient
-import io.fishjam.client.FishjamEvent
+import io.fishjam.android.client.FishjamClient
+import io.fishjam.android.client.FishjamEvent
 
 private const val MAX_LOG_LINES = 30
 private const val SHORT_ID_LENGTH = 8
@@ -94,5 +94,5 @@ internal fun describeEvent(event: FishjamEvent): String = when (event) {
         "voiceActivityChanged peer=${shortId(event.peerId)} ${event.vadStatus.name.lowercase()}"
 }
 
-private fun trackLabel(track: io.fishjam.client.Track): String =
+private fun trackLabel(track: io.fishjam.android.client.Track): String =
     "${track.metadata?.type.orEmpty()} ${shortId(track.trackId)}"

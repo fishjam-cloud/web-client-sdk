@@ -25,11 +25,11 @@ jobs:
         run: |
           VERSION=$(node -p "require('./packages/android-client/package.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          URL="https://repo1.maven.org/maven2/io/fishjam/client/${VERSION}/client-${VERSION}.pom"
+          URL="https://repo1.maven.org/maven2/io/fishjam/android-client/${VERSION}/android-client-${VERSION}.pom"
           CODE=$(curl -sS -o /dev/null -w "%{http_code}" "$URL" || true)
           if [ "$CODE" = "200" ]; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "io.fishjam:client:${VERSION} is already on Maven Central, skipping."
+            echo "io.fishjam:android-client:${VERSION} is already on Maven Central, skipping."
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi

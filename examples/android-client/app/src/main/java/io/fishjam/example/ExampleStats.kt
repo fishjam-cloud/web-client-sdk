@@ -1,7 +1,7 @@
 package io.fishjam.example
 
-import io.fishjam.client.RtcStatMember
-import io.fishjam.client.RtcStats
+import io.fishjam.android.client.RtcStatMember
+import io.fishjam.android.client.RtcStats
 
 /** `bytesReceived` of the video `inbound-rtp` report. */
 internal fun inboundVideoBytesReceived(stats: List<RtcStats>): Double? = stats.firstOrNull { stat ->
