@@ -22,7 +22,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "android-voip-call"
 include(":app")
-include(":client")
-project(":client").projectDir = file("../../packages/android-client/client")
-include(":client-voip")
-project(":client-voip").projectDir = file("../../packages/android-client/client-voip")
+include(":android-client")
+project(":android-client").projectDir = file("../../packages/android-client/android-client")
+include(":android-client-voip")
+project(":android-client-voip").projectDir = file("../../packages/android-client/android-client-voip")

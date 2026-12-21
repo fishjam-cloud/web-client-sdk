@@ -24,6 +24,10 @@ projects that do not use React. Or if you want to have more control on how all s
 > [!NOTE]  
 > TypeScript SDK is not stable yet. We recommend using React Client
 
+## Releasing
+
+Native Android and iOS release steps are in [RELEASING.md](RELEASING.md).
+
 ## Contributing
 
 Contributions are always welcome, no matter how large or small!

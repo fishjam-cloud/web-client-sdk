@@ -18,7 +18,7 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="true">
         <service
-            android:name="io.fishjam.client.FishjamForegroundService"
+            android:name="io.fishjam.android.client.FishjamForegroundService"
             android:exported="false"
             android:foregroundServiceType="camera|microphone|mediaProjection" />
         <activity

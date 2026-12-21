@@ -80,8 +80,8 @@ ktlint {
 }
 
 dependencies {
-    implementation(project(":client"))
-    implementation(project(":client-voip"))
+    implementation(project(":android-client"))
+    implementation(project(":android-client-voip"))
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

@@ -10,7 +10,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.view.Surface
 import androidx.annotation.RequiresApi
-import io.fishjam.client.ForwardVideoTrack
+import io.fishjam.android.client.ForwardVideoTrack
 
 /**
  * Plays a bundled video onto an [ImageReader] and forwards each frame.

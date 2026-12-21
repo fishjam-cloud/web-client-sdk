@@ -1,4 +1,6 @@
 build/
+.build/
+Package.resolved
 Core/
 Vendor/
 Pods/

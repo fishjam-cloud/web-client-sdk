@@ -25,8 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import io.fishjam.client.FishjamClient
-import io.fishjam.client.PeerStatus
+import io.fishjam.android.client.FishjamClient
+import io.fishjam.android.client.PeerStatus
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject

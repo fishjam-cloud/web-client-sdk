@@ -84,7 +84,7 @@ ktlint {
 }
 
 dependencies {
-    implementation(project(":client"))
+    implementation(project(":android-client"))
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

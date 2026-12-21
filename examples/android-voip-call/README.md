@@ -110,10 +110,10 @@ Then, on the phone:
 
 ## SDK calls to copy into your own app
 
-Add the module next to `client`:
+Add the module next to `android-client`:
 
 ```kotlin
-implementation(project(":client-voip"))
+implementation(project(":android-client-voip"))
 ```
 
 That merges the call activity, the phone-call foreground service, and a priority-1 Firebase messaging service. Android delivers every FCM message to one service. This one handles VoIP pushes and passes anything else to the service named by a manifest entry:
@@ -126,7 +126,7 @@ That merges the call activity, the phone-call foreground service, and a priority
 
 Without that entry, non-VoIP messages are dropped. `firebase_messaging_installation_id_enabled` is set to `true` for the whole app, which changes `getToken()`.
 
-All calls are in `io.fishjam.client.voip.VoIP`.
+All calls are in `io.fishjam.android.client.voip.VoIP`.
 
 | Step | Call |
 |---|---|
@@ -147,7 +147,7 @@ Rules:
 Source files:
 
 - Example: `app/src/main/java/io/fishjam/example/VoIPCallScreen.kt`
-- SDK: `../../packages/android-client/client-voip/src/main/java/io/fishjam/client/voip/`
+- SDK: `../../packages/android-client/android-client-voip/src/main/java/io/fishjam/android/client/voip/`
 
 ## Troubleshooting
 
