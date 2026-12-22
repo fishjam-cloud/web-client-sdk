@@ -31,8 +31,7 @@ private let firstTrackTimeout: TimeInterval = 10
 /// `videoTrack` with `VideoView`. Audio plays on its own. If the connection drops after it was established, the viewer
 /// disconnects. Call `disconnect()` when the screen goes away.
 ///
-/// The viewer uses the same call audio session as a room. WebRTC's audio unit
-/// does not play through a media-only session.
+/// A viewer with no room plays as media. While a room is also open, call audio stays.
 @MainActor
 public final class LivestreamViewer: ObservableObject {
     /// The received video, once the first track has arrived. `nil` when not connected.
@@ -109,6 +108,8 @@ public final class LivestreamViewer: ObservableObject {
     private func openSession(token: String?) throws -> Session {
         let factory = self.factory ?? makeFactory()
         self.factory = factory
+        // Set the playback configuration before the peer connection starts audio.
+        enablePlaybackAudio()
         let config = RTCConfiguration()
         config.bundlePolicy = .maxBundle
         config.sdpSemantics = .unifiedPlan
@@ -122,7 +123,6 @@ public final class LivestreamViewer: ObservableObject {
             throw LivestreamError.unknownError
         }
         target.connection = connection
-        enablePlaybackAudio()
         target.onVideoTrack = { [weak self] target, track in
             Task { @MainActor in
                 guard let self, self.session === target, !target.isStopped else { return }
