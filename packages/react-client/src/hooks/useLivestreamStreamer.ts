@@ -31,8 +31,16 @@ export interface UseLivestreamStreamerResult {
    *
    * @remarks
    * Calling {@link connect} multiple times will have the effect of only publishing the **last** specified inputs.
+   * That starts a new stream, so viewers disconnect. Use {@link replaceVideoTrack} to switch the video and keep viewers connected.
    */
   connect: (inputs: ConnectStreamerConfig, urlOverride?: string) => Promise<void>;
+  /**
+   * Switches the video of the live stream. Viewers stay connected. `null` pauses the video.
+   * Does nothing when the streamer is not connected.
+   *
+   * Throws when this stream started without video. WHIP cannot add a track without a new negotiation.
+   */
+  replaceVideoTrack: (track: MediaStreamTrack | null) => Promise<void>;
   /** Callback to stop publishing anything previously published with {@link connect} */
   disconnect: () => void;
   /** Any errors encountered in {@link connect} will populate this field */
@@ -40,6 +48,8 @@ export interface UseLivestreamStreamerResult {
   /** Utility flag which indicates the current connection status */
   isConnected: boolean;
 }
+
+const NO_VIDEO_SENDER = "This livestream started without video. WHIP cannot add a track without a new negotiation.";
 
 const isLivestreamError = (err: unknown): err is LivestreamError =>
   Object.values(LivestreamError).includes(err as LivestreamError);
@@ -54,10 +64,12 @@ export const useLivestreamStreamer = (): UseLivestreamStreamerResult => {
   const [isConnected, setIsConnected] = useState(false);
   const fishjamId = useFishjamId();
   const resultRef = useRef<PublishLivestreamResult | null>(null);
+  const startedWithVideoRef = useRef(false);
 
   const disconnect = useCallback(() => {
     resultRef.current?.stopPublishing();
     resultRef.current = null;
+    startedWithVideoRef.current = false;
   }, []);
 
   const onConnectionStateChange = useCallback(
@@ -81,6 +93,7 @@ export const useLivestreamStreamer = (): UseLivestreamStreamerResult => {
           onConnectionStateChange,
         });
         resultRef.current = result;
+        startedWithVideoRef.current = videoTrack != null;
         setError(null);
       } catch (e: unknown) {
         if (isLivestreamError(e)) setError(e);
@@ -90,5 +103,16 @@ export const useLivestreamStreamer = (): UseLivestreamStreamerResult => {
     [disconnect, onConnectionStateChange, fishjamId],
   );
 
-  return { connect, disconnect, error, isConnected };
+  const replaceVideoTrack = useCallback(
+    async (track: MediaStreamTrack | null) => {
+      if (!isConnected || resultRef.current === null) return;
+      if (!startedWithVideoRef.current) {
+        throw new Error(NO_VIDEO_SENDER);
+      }
+      await resultRef.current.replaceVideoTrack(track);
+    },
+    [isConnected],
+  );
+
+  return { connect, disconnect, replaceVideoTrack, error, isConnected };
 };

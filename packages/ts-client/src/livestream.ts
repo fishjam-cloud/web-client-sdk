@@ -7,6 +7,11 @@ export type ReceiveLivestreamResult = {
 export type PublishLivestreamResult = {
   stopPublishing: () => Promise<void>;
   getStatistics: () => Promise<RTCStatsReport>;
+  /**
+   * Switches the video of this publish. `null` pauses the video.
+   * Throws when this publish started without video. WHIP cannot add a track without a new negotiation.
+   */
+  replaceVideoTrack: (track: MediaStreamTrack | null) => Promise<void>;
 };
 
 export enum LivestreamError {
@@ -84,7 +89,7 @@ export async function publishLivestream(
       throw Error('To publish a livestream with WHIP, you need to supply at least one video or audio track.');
     }
 
-    if (video) pc.addTransceiver(video, { direction: 'sendonly' });
+    const videoSender = video ? pc.addTransceiver(video, { direction: 'sendonly' }).sender : null;
     if (audio) pc.addTransceiver(audio, { direction: 'sendonly' });
 
     const { WHIPClient } = await import('@binbat/whip-whep/whip');
@@ -102,6 +107,12 @@ export async function publishLivestream(
 
     return {
       getStatistics: () => pc.getStats(),
+      replaceVideoTrack: async (track: MediaStreamTrack | null) => {
+        if (!videoSender) {
+          throw new Error('This livestream started without video. WHIP cannot add a track without a new negotiation.');
+        }
+        await videoSender.replaceTrack(track);
+      },
       stopPublishing: async () => {
         await whip.stop();
         callbacks?.onConnectionStateChange?.(pc);

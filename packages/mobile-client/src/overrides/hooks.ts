@@ -10,7 +10,12 @@ import {
   usePeers as usePeersReactClient,
   useScreenShare as useScreenShareReactClient,
 } from '@fishjam-cloud/react-client';
-import type { CallKitAction, CallKitConfig, MediaStream as RNMediaStream } from '@fishjam-cloud/react-native-webrtc';
+import type {
+  CallKitAction,
+  CallKitConfig,
+  MediaStream as RNMediaStream,
+  MediaStreamTrack as RNMediaStreamTrack,
+} from '@fishjam-cloud/react-native-webrtc';
 import {
   presentBroadcastPicker,
   useCallKit as useCallKitRNWebRTC,
@@ -93,7 +98,11 @@ export function useCustomSource<T extends string>(sourceId: T) {
 }
 
 export function useLivestreamStreamer(): UseLivestreamStreamerResult {
-  const { connect: reactConnect, ...rest } = useLivestreamStreamerReactClient();
+  const {
+    connect: reactConnect,
+    replaceVideoTrack: reactReplaceVideoTrack,
+    ...rest
+  } = useLivestreamStreamerReactClient();
 
   const connect = useCallback(
     async (config: ConnectStreamerConfig, urlOverride?: string) => {
@@ -103,7 +112,15 @@ export function useLivestreamStreamer(): UseLivestreamStreamerResult {
     [reactConnect],
   );
 
-  return { ...rest, connect };
+  const replaceVideoTrack = useCallback(
+    async (track: RNMediaStreamTrack | null) => {
+      // @ts-expect-error RN MediaStreamTrack is MediaStreamTrack at runtime via webrtc polyfill
+      await reactReplaceVideoTrack(track);
+    },
+    [reactReplaceVideoTrack],
+  );
+
+  return { ...rest, connect, replaceVideoTrack };
 }
 
 export function useLivestreamViewer(): UseLivestreamViewerResult {

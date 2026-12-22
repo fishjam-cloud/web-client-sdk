@@ -6,13 +6,15 @@ const stream = { getVideoTracks: () => [{}], getAudioTracks: () => [] } as unkno
 const receive = () => receiveLivestream('url', 'token');
 const publish = () => publishLivestream(stream, 'url', 'token');
 
-const pc = { addTransceiver: vi.fn(), close: vi.fn() };
+const sender = { replaceTrack: vi.fn() };
+const pc = { addTransceiver: vi.fn(() => ({ sender })), close: vi.fn() };
 const PeerConnection = vi.fn(() => pc);
 const negotiate = vi.fn();
 const stop = vi.fn();
 
 beforeEach(() => {
   vi.resetAllMocks();
+  pc.addTransceiver.mockImplementation(() => ({ sender }));
   vi.stubGlobal('RTCPeerConnection', PeerConnection);
   vi.doMock('@binbat/whip-whep/whep', () => ({
     WHEPClient: vi.fn(() => ({ view: negotiate, stop })),
@@ -117,4 +119,39 @@ test('publish keeps the peer open and delegates stopPublishing to WHIP', async (
   expect(pc.close).not.toHaveBeenCalled();
   await result.stopPublishing();
   expect(stop).toHaveBeenCalledOnce();
+});
+
+test('publish replaceVideoTrack swaps the sender track and keeps the peer open', async () => {
+  negotiate.mockResolvedValueOnce(undefined);
+  const next = {} as MediaStreamTrack;
+
+  const result = await publish();
+  await result.replaceVideoTrack(next);
+
+  expect(sender.replaceTrack).toHaveBeenCalledWith(next);
+  expect(pc.close).not.toHaveBeenCalled();
+  expect(stop).not.toHaveBeenCalled();
+});
+
+test('publish replaceVideoTrack pauses when the track is null', async () => {
+  negotiate.mockResolvedValueOnce(undefined);
+
+  const result = await publish();
+  await result.replaceVideoTrack(null);
+
+  expect(sender.replaceTrack).toHaveBeenCalledWith(null);
+  expect(stop).not.toHaveBeenCalled();
+});
+
+test('publish replaceVideoTrack throws when the stream started without video', async () => {
+  negotiate.mockResolvedValueOnce(undefined);
+  const audioOnly = { getVideoTracks: () => [], getAudioTracks: () => [{}] } as unknown as MediaStream;
+
+  const result = await publishLivestream(audioOnly, 'url', 'token');
+
+  await expect(result.replaceVideoTrack({} as MediaStreamTrack)).rejects.toThrow(
+    'This livestream started without video. WHIP cannot add a track without a new negotiation.',
+  );
+  expect(sender.replaceTrack).not.toHaveBeenCalled();
+  expect(pc.close).not.toHaveBeenCalled();
 });
