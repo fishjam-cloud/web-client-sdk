@@ -49,8 +49,11 @@ describe("useLivestreamStreamer", () => {
     act(() => onChange(asConnected));
     expect(result.current.isConnected).toBe(true);
 
-    act(() => result.current.disconnect());
+    await act(async () => {
+      result.current.disconnect();
+    });
     expect(stopPublishing).toHaveBeenCalledTimes(1);
+    expect(result.current.isConnected).toBe(false);
   });
 
   it("captures a LivestreamError thrown by publishLivestream", async ({ renderHook }) => {
@@ -96,6 +99,37 @@ describe("useLivestreamStreamer", () => {
     expect(result.current.error).toBeNull();
   });
 
+  it("stays connected until stopPublishing finishes", async ({ renderHook }) => {
+    let onChange: ConnCb = () => {};
+    let finishStop: () => void = () => {};
+    const stopPublishing = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishStop = resolve;
+        }),
+    );
+    vi.mocked(publishLivestream).mockImplementation(async (...args) => {
+      const cbs = args[3] as { onConnectionStateChange?: ConnCb } | undefined;
+      if (cbs?.onConnectionStateChange) onChange = cbs.onConnectionStateChange;
+      return { stopPublishing } as never;
+    });
+
+    const { result } = renderHook(() => useLivestreamStreamer());
+    await act(async () => {
+      await result.current.connect(streamerInputs());
+    });
+
+    act(() => onChange(asConnected));
+    act(() => result.current.disconnect());
+    expect(result.current.isConnected).toBe(true);
+
+    await act(async () => {
+      finishStop();
+    });
+    expect(result.current.isConnected).toBe(false);
+    expect(result.current.error).toBeNull();
+  });
+
   it("leaves error empty when the app disconnects", async ({ renderHook }) => {
     let onChange: ConnCb = () => {};
     const stopPublishing = vi.fn();
@@ -111,10 +145,13 @@ describe("useLivestreamStreamer", () => {
     });
 
     act(() => onChange(asConnected));
-    act(() => result.current.disconnect());
+    await act(async () => {
+      result.current.disconnect();
+    });
     act(() => onChange(asDisconnected));
 
     expect(result.current.error).toBeNull();
+    expect(result.current.isConnected).toBe(false);
     expect(stopPublishing).toHaveBeenCalledTimes(1);
   });
 

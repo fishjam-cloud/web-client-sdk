@@ -61,13 +61,25 @@ export const useLivestreamStreamer = (): UseLivestreamStreamerResult => {
   const generationRef = useRef(0);
 
   const stopSession = useCallback((reason: "app" | "drop") => {
-    generationRef.current += 1;
+    const generation = ++generationRef.current;
     wasConnectedRef.current = false;
     const current = resultRef.current;
     resultRef.current = null;
-    setIsConnected(false);
-    if (reason === "drop") setError(LivestreamError.CONNECTION_LOST);
-    current?.stopPublishing();
+    if (reason === "drop") {
+      setIsConnected(false);
+      setError(LivestreamError.CONNECTION_LOST);
+      void current?.stopPublishing();
+      return;
+    }
+    // Keep isConnected true until WHIP stop finishes. The connection callback
+    // is ignored after the generation bump, so isConnected is cleared here.
+    if (!current) {
+      setIsConnected(false);
+      return;
+    }
+    void Promise.resolve(current.stopPublishing()).finally(() => {
+      if (generation === generationRef.current) setIsConnected(false);
+    });
   }, []);
 
   const disconnect = useCallback(() => {
