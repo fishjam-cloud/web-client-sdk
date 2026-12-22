@@ -5,7 +5,7 @@ import { vi } from "vitest";
 import { useLivestreamStreamer } from "../hooks/useLivestreamStreamer";
 import { useLivestreamViewer } from "../hooks/useLivestreamViewer";
 import type { FakeMediaStream } from "./support/fakeMediaStream";
-import { createFakeStream } from "./support/fakeMediaStream";
+import { createFakeStream, createFakeTrack } from "./support/fakeMediaStream";
 import { beforeEach, describe, expect, it } from "./support/fixtures";
 
 // Keep FishjamClient / getLogger / LivestreamError real; stub only the WHIP/WHEP fns.
@@ -16,7 +16,25 @@ vi.mock("@fishjam-cloud/ts-client", async (importOriginal) => {
 
 const asConnected = { connectionState: "connected" } as RTCPeerConnection;
 
+const NO_VIDEO_SENDER = "This livestream started without video. WHIP cannot add a track without a new negotiation.";
+
 type ConnCb = (pc: RTCPeerConnection) => void;
+
+const mockPublish = () => {
+  let onChange: ConnCb = () => {};
+  const stopPublishing = vi.fn();
+  const replaceVideoTrack = vi.fn(async () => {});
+  vi.mocked(publishLivestream).mockImplementation(async (...args) => {
+    const cbs = args[3] as { onConnectionStateChange?: ConnCb } | undefined;
+    if (cbs?.onConnectionStateChange) onChange = cbs.onConnectionStateChange;
+    return { stopPublishing, replaceVideoTrack } as never;
+  });
+  return {
+    stopPublishing,
+    replaceVideoTrack,
+    connect: () => onChange(asConnected),
+  };
+};
 
 describe("useLivestreamStreamer", () => {
   beforeEach(() => vi.mocked(publishLivestream).mockClear());
@@ -64,6 +82,78 @@ describe("useLivestreamStreamer", () => {
     });
 
     expect(result.current.error).toBe(err);
+  });
+
+  it("replaces the video track while connected and does not stop the publish", async ({ renderHook }) => {
+    const published = mockPublish();
+    const { result } = renderHook(() => useLivestreamStreamer());
+    const nextTrack = createFakeTrack({ kind: "video" });
+
+    await act(async () => {
+      await result.current.connect({ inputs: { video: createFakeStream([{ kind: "video" }]) }, token: "t" });
+    });
+    act(() => published.connect());
+
+    await act(async () => {
+      await result.current.replaceVideoTrack(nextTrack);
+    });
+
+    expect(published.replaceVideoTrack).toHaveBeenCalledWith(nextTrack);
+    expect(published.stopPublishing).not.toHaveBeenCalled();
+    expect(result.current.isConnected).toBe(true);
+  });
+
+  it("pauses the video when the replacement track is null", async ({ renderHook }) => {
+    const published = mockPublish();
+    const { result } = renderHook(() => useLivestreamStreamer());
+
+    await act(async () => {
+      await result.current.connect({ inputs: { video: createFakeStream([{ kind: "video" }]) }, token: "t" });
+    });
+    act(() => published.connect());
+
+    await act(async () => {
+      await result.current.replaceVideoTrack(null);
+    });
+
+    expect(published.replaceVideoTrack).toHaveBeenCalledWith(null);
+    expect(published.stopPublishing).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the streamer is not connected", async ({ renderHook }) => {
+    const published = mockPublish();
+    const { result } = renderHook(() => useLivestreamStreamer());
+
+    await act(async () => {
+      await result.current.connect({ inputs: { video: createFakeStream([{ kind: "video" }]) }, token: "t" });
+    });
+
+    await act(async () => {
+      await result.current.replaceVideoTrack(createFakeTrack({ kind: "video" }));
+    });
+
+    expect(result.current.isConnected).toBe(false);
+    expect(published.replaceVideoTrack).not.toHaveBeenCalled();
+    expect(published.stopPublishing).not.toHaveBeenCalled();
+  });
+
+  it("throws when the stream started without video", async ({ renderHook }) => {
+    const published = mockPublish();
+    const { result } = renderHook(() => useLivestreamStreamer());
+
+    await act(async () => {
+      await result.current.connect({ inputs: { audio: createFakeStream([{ kind: "audio" }]) }, token: "t" });
+    });
+    act(() => published.connect());
+
+    await expect(
+      act(async () => {
+        await result.current.replaceVideoTrack(createFakeTrack({ kind: "video" }));
+      }),
+    ).rejects.toThrow(NO_VIDEO_SENDER);
+    expect(published.replaceVideoTrack).not.toHaveBeenCalled();
+    expect(published.stopPublishing).not.toHaveBeenCalled();
+    expect(result.current.isConnected).toBe(true);
   });
 });
 

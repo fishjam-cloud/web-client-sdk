@@ -27,8 +27,12 @@ export type ConnectStreamerConfig = {
   token: string;
 };
 
-export type UseLivestreamStreamerResult = Omit<ReactClientUseLivestreamStreamerResult, 'connect'> & {
+export type UseLivestreamStreamerResult = Omit<
+  ReactClientUseLivestreamStreamerResult,
+  'connect' | 'replaceVideoTrack'
+> & {
   connect: (config: ConnectStreamerConfig, urlOverride?: string) => Promise<void>;
+  replaceVideoTrack: (track: RNMediaStreamTrack | null) => Promise<void>;
 };
 
 export type UseLivestreamViewerResult = Omit<ReactClientUseLivestreamViewerResult, 'stream'> & {

@@ -24,7 +24,8 @@ export default function LivestreamStreamerScreen() {
     sandboxApiUrl: process.env.EXPO_PUBLIC_SANDBOX_API_URL ?? '',
   });
 
-  const { connect, disconnect, isConnected, error } = useLivestreamStreamer();
+  const { connect, disconnect, replaceVideoTrack, isConnected, error } =
+    useLivestreamStreamer();
 
   const { cameraStream, startCamera, stopCamera } = useCamera();
 
@@ -34,6 +35,7 @@ export default function LivestreamStreamerScreen() {
 
   const [isInitialized, setIsInitialized] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
+  const [videoPaused, setVideoPaused] = useState(false);
 
   useEffect(() => {
     const setup = async () => {
@@ -77,6 +79,7 @@ export default function LivestreamStreamerScreen() {
       }
 
       setIsConnecting(true);
+      setVideoPaused(false);
       const { streamerToken } = await getSandboxLivestream(roomName);
       await connect({
         inputs: {
@@ -101,7 +104,27 @@ export default function LivestreamStreamerScreen() {
 
   const handleDisconnect = useCallback(() => {
     disconnect();
+    setVideoPaused(false);
   }, [disconnect]);
+
+  const handlePauseOrResumeVideo = useCallback(async () => {
+    try {
+      if (videoPaused) {
+        const track = cameraStream?.getVideoTracks().at(0);
+        if (!track) {
+          console.error('Camera video track not available');
+          return;
+        }
+        await replaceVideoTrack(track);
+        setVideoPaused(false);
+      } else {
+        await replaceVideoTrack(null);
+        setVideoPaused(true);
+      }
+    } catch (err) {
+      console.error('Failed to switch livestream video:', err);
+    }
+  }, [videoPaused, cameraStream, replaceVideoTrack]);
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
@@ -134,6 +157,13 @@ export default function LivestreamStreamerScreen() {
             title={isConnected ? 'Stop Streaming' : 'Start Streaming'}
             onPress={isConnected ? handleDisconnect : handleConnect}
             disabled={!isInitialized}
+          />
+        )}
+        {isConnected && (
+          <Button
+            title={videoPaused ? 'Resume camera' : 'Pause video'}
+            onPress={handlePauseOrResumeVideo}
+            type="secondary"
           />
         )}
         <Text style={styles.statusText}>
