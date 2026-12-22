@@ -12,7 +12,8 @@ export class JoinRoomError extends Error {
   readonly type: JoinRoomErrorType;
 
   constructor(type: JoinRoomErrorType, cause: unknown) {
-    super(`Failed to join the room: ${type}`, { cause });
+    const message = typeof cause === 'string' && cause.length > 0 ? cause : `Failed to join the room: ${type}`;
+    super(message, { cause });
     this.name = 'JoinRoomError';
     this.type = type;
   }

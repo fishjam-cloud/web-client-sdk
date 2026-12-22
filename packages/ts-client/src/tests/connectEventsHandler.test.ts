@@ -38,6 +38,7 @@ describe('connectEventsHandler', () => {
 
     const error = await getRejection(result);
     expect(error.type).toBe('auth_error');
+    expect(error.message).toBe('invalid token');
     expect(error.cause).toBe('invalid token');
   });
 
@@ -50,6 +51,7 @@ describe('connectEventsHandler', () => {
 
     const error = await getRejection(result);
     expect(error.type).toBe('join_error');
+    expect(error.message).toBe('reached peers limit');
     expect(error.cause).toBe('reached peers limit');
   });
 
