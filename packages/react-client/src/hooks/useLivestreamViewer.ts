@@ -20,7 +20,10 @@ export interface UseLivestreamViewerResult {
   connect: (config: ConnectViewerConfig, url?: string) => Promise<void>;
   /** Callback used to disconnect from a stream previously connected to with {@link connect} */
   disconnect: () => void;
-  /** Any errors encountered in {@link connect} will be present in this field. */
+  /**
+   * The error of the last {@link connect}, or {@link LivestreamError.CONNECTION_LOST} when a drop ended playback.
+   * Cleared when the next {@link connect} starts. `disconnect` does not set it.
+   */
   error: LivestreamError | null;
   /** Utility flag which indicates the current connection status */
   isConnected: boolean;
@@ -45,44 +48,61 @@ export const useLivestreamViewer = (): UseLivestreamViewerResult => {
   const [error, setError] = useState<LivestreamError | null>(null);
   const resultRef = useRef<ReceiveLivestreamResult | null>(null);
   const [isConnected, setIsConnected] = useState(false);
-  const isConnectedRef = useRef(false);
+  const wasConnectedRef = useRef(false);
+  const generationRef = useRef(0);
   const fishjamId = useFishjamId();
 
-  const disconnect = useCallback(() => {
-    setStream(null);
-    resultRef.current?.stop();
+  const stopSession = useCallback((reason: "app" | "drop") => {
+    generationRef.current += 1;
+    wasConnectedRef.current = false;
+    const current = resultRef.current;
     resultRef.current = null;
+    setStream(null);
+    setIsConnected(false);
+    if (reason === "drop") setError(LivestreamError.CONNECTION_LOST);
+    current?.stop();
   }, []);
 
-  const onConnectionStateChange = useCallback(
-    (pc: RTCPeerConnection) => {
-      if (isConnectedRef.current && pc.connectionState !== "connected") {
-        disconnect();
-      }
-      const connected = pc.connectionState === "connected";
-      isConnectedRef.current = connected;
-      setIsConnected(connected);
-    },
-    [disconnect],
-  );
+  const disconnect = useCallback(() => {
+    stopSession("app");
+  }, [stopSession]);
 
   const connect = useCallback(
     async (config: ConnectViewerConfig, url?: string) => {
-      if (resultRef.current !== null) disconnect();
+      if (resultRef.current !== null) stopSession("app");
+
+      const generation = ++generationRef.current;
+      wasConnectedRef.current = false;
+      setError(null);
+
+      const onConnectionStateChange = (pc: RTCPeerConnection) => {
+        if (generation !== generationRef.current) return;
+        const connected = pc.connectionState === "connected";
+        if (wasConnectedRef.current && !connected) {
+          stopSession("drop");
+          return;
+        }
+        wasConnectedRef.current = connected;
+        setIsConnected(connected);
+      };
 
       try {
         const baseUrl = buildLivestreamWhepUrl(fishjamId);
         const result = await receiveLivestream(url ?? urlFromConfig(config, baseUrl), config.token, {
           onConnectionStateChange,
         });
+        if (generation !== generationRef.current) {
+          result.stop();
+          return;
+        }
         resultRef.current = result;
-        setError(null);
         setStream(result.stream);
       } catch (e: unknown) {
+        if (generation !== generationRef.current) return;
         if (isLivestreamError(e)) setError(e);
       }
     },
-    [disconnect, onConnectionStateChange, fishjamId],
+    [fishjamId, stopSession],
   );
 
   const getStatistics = useCallback(async () => resultRef.current?.getStatistics(), []);
