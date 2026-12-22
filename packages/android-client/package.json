@@ -5,9 +5,9 @@
   "license": "Apache-2.0",
   "description": "Fishjam client SDK for native Android",
   "scripts": {
-    "build": "./gradlew :client:assembleDebug --console=plain",
-    "test": "./gradlew :client:testDebugUnitTest :client:connectedDebugAndroidTest --console=plain",
-    "test:unit": "./gradlew :client:testDebugUnitTest --console=plain",
+    "build": "./gradlew :android-client:assembleDebug --console=plain",
+    "test": "./gradlew :android-client:testDebugUnitTest :android-client:connectedDebugAndroidTest --console=plain",
+    "test:unit": "./gradlew :android-client:testDebugUnitTest --console=plain",
     "format": "./gradlew ktlintFormat --console=plain",
     "format:check": "./gradlew ktlintCheck --console=plain",
     "lint": "./gradlew ktlintCheck --console=plain",

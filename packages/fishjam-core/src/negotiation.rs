@@ -644,8 +644,7 @@ mod bandwidth_error_tests {
     #[test]
     fn a_layer_list_on_audio_asks_for_one_limit() {
         let mut track = audio_track();
-        let error =
-            apply_track_bandwidth(&mut track, None, &[(Variant::Low, 10)]).unwrap_err();
+        let error = apply_track_bandwidth(&mut track, None, &[(Variant::Low, 10)]).unwrap_err();
         assert_eq!(error.reason, BandwidthErrorReason::SingleLimitExpected);
         assert_eq!(
             error.message,
@@ -663,8 +662,7 @@ mod bandwidth_error_tests {
             medium: 1,
             high: 1,
         };
-        let error =
-            apply_encoding_bandwidth(&mut track, Variant::Unspecified, 10).unwrap_err();
+        let error = apply_encoding_bandwidth(&mut track, Variant::Unspecified, 10).unwrap_err();
         assert_eq!(error.reason, BandwidthErrorReason::NotASimulcastVariant);
         assert_eq!(
             error.message,
