@@ -224,7 +224,7 @@ class LivestreamViewer(
     }
 
     private fun openSession(token: String?): Session {
-        val created = factory ?: createPeerConnectionFactory(appContext).also { factory = it }
+        val created = factory ?: createReceiveOnlyPeerConnectionFactory(appContext).also { factory = it }
         val target = Session(token)
         val config =
             PeerConnection.RTCConfiguration(emptyList()).apply {
