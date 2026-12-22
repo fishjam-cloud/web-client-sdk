@@ -20,9 +20,10 @@ import { useMediaPermissions } from '../../hooks/useMediaPermissions';
 import { BrandColors } from '../../utils/Colors';
 
 export default function PreviewScreen() {
-  const { roomName, userName } = useLocalSearchParams<{
+  const { roomName, userName, token } = useLocalSearchParams<{
     roomName: string;
     userName: string;
+    token?: string;
   }>();
 
   const { getSandboxPeerToken } = useSandbox({
@@ -88,7 +89,8 @@ export default function PreviewScreen() {
       setError(null);
 
       const displayName = userName || 'Mobile User';
-      const peerToken = await getSandboxPeerToken(roomName ?? '', displayName);
+      const peerToken =
+        token || (await getSandboxPeerToken(roomName ?? '', displayName));
 
       await joinRoom({
         peerToken,
@@ -105,11 +107,15 @@ export default function PreviewScreen() {
       });
     } catch (err) {
       console.error('Failed to join room:', err);
-      setError('Failed to join room. Please try again.');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to join room. Please try again.',
+      );
     } finally {
       setIsJoining(false);
     }
-  }, [getSandboxPeerToken, roomName, joinRoom, userName]);
+  }, [getSandboxPeerToken, roomName, joinRoom, userName, token]);
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
