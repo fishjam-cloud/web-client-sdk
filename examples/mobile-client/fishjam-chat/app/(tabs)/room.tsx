@@ -27,6 +27,7 @@ export default function RoomScreen() {
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [roomName, setRoomName] = useState('');
   const [userName, setUserName] = useState('');
+  const [token, setToken] = useState('');
   const [videoRoomEnv, setVideoRoomEnv] = useState<VideoRoomEnv>('prod');
 
   const handleEnvChange = (env: VideoRoomEnv) => {
@@ -39,7 +40,7 @@ export default function RoomScreen() {
   };
 
   const validateInputs = () => {
-    if (!roomName) {
+    if (!roomName && !token) {
       throw new Error('Room name is required');
     }
   };
@@ -53,7 +54,7 @@ export default function RoomScreen() {
       Keyboard.dismiss();
       router.push({
         pathname: '/room/preview',
-        params: { roomName, userName: displayName },
+        params: { roomName, userName: displayName, token },
       });
     } catch (e) {
       const message =
@@ -102,6 +103,11 @@ export default function RoomScreen() {
             onChangeText={setUserName}
             placeholder="Your Name (optional)"
             defaultValue={userName}
+          />
+          <TextInput
+            onChangeText={setToken}
+            placeholder="Peer token"
+            defaultValue={token}
           />
           <Button title="Connect to Room" onPress={onTapConnectButton} />
         </KeyboardAvoidingView>
