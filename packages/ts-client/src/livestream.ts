@@ -14,6 +14,8 @@ export enum LivestreamError {
   STREAM_NOT_FOUND = 'stream_not_found',
   UNKNOWN_ERROR = 'unknown_error',
   STREAMER_ALREADY_CONNECTED = 'streamer_already_connected',
+  /** The peer connection dropped after it was established. The SDK disconnected. */
+  CONNECTION_LOST = 'connection_lost',
 }
 
 export type LivestreamCallbacks = {
